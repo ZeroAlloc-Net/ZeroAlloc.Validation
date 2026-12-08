@@ -37,8 +37,7 @@ project targets `net10.0` only.
 CI job `build` in `.github/workflows/ci.yml`:
 
 ```bash
-dotnet tool restore
-VERSION=$(dotnet gitversion /showvariable SemVer)
+VERSION="$(jq -r '."."' .release-please-manifest.json)-ci.1"
 dotnet restore
 dotnet build --no-restore -c Release -p:Version=$VERSION
 dotnet test --no-build -c Release --verbosity normal --collect "XPlat Code Coverage" --settings coverage.runsettings --results-directory TestResults
