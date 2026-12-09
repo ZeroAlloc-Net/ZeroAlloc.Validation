@@ -34,21 +34,20 @@ jobs:
           global-json-file: global.json
           dotnet-version: 11.0.x
 
-      - name: Restore tools
-        run: dotnet tool restore
-
-      - name: Run GitVersion
-        id: gitversion
+      # The build must carry an explicit version, or MSBuild falls back to 1.0.0. CI builds as the
+      # release-please manifest version plus a -ci prerelease suffix, so they are never taken for a release.
+      - name: Compute version
+        id: ver
         run: |
-          VERSION=$(dotnet gitversion /showvariable SemVer)
-          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
-          echo "Package version: $VERSION"
+          base=$(jq -r '."."' .release-please-manifest.json)
+          echo "version=${base}-ci.${GITHUB_RUN_NUMBER}" >> "$GITHUB_OUTPUT"
+          echo "Package version: ${base}-ci.${GITHUB_RUN_NUMBER}"
 
       - name: Restore
         run: dotnet restore
 
       - name: Build
-        run: dotnet build --no-restore -c Release -p:Version=${{ steps.gitversion.outputs.version }}
+        run: dotnet build --no-restore -c Release -p:Version=${{ steps.ver.outputs.version }}
 
       # --collect "XPlat Code Coverage" makes vstest load coverlet's in-proc collector,
       # which writes every module's hits when the test session ends. With the runsettings
@@ -80,7 +79,7 @@ jobs:
         run: |
           set -euo pipefail
           for csproj in src/*/*.csproj; do
-            dotnet pack "$csproj" --no-build -c Release -p:Version=${{ steps.gitversion.outputs.version }} -o ./artifacts
+            dotnet pack "$csproj" --no-build -c Release -p:Version=${{ steps.ver.outputs.version }} -o ./artifacts
           done
 
   # Each package bundles its generator, and ZeroAlloc.Validation also the
