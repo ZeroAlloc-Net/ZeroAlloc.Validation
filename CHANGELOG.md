@@ -1,5 +1,12 @@
 # Changelog
 
+## [3.0.2](https://github.com/ZeroAlloc-Net/ZeroAlloc.Validation/compare/v3.0.1...v3.0.2) (2026-12-12)
+
+
+### Bug Fixes
+
+* **deps:** split .NET runtime packages per target framework ([185679a](https://github.com/ZeroAlloc-Net/ZeroAlloc.Validation/commit/185679aabee9a094caf45f49f06134dd6cebf038))
+
 ## [3.0.1](https://github.com/ZeroAlloc-Net/ZeroAlloc.Validation/compare/v3.0.0...v3.0.1) (2026-11-22)
 
 
