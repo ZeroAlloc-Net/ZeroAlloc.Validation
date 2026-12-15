@@ -12,7 +12,7 @@ Source-generated, attribute-based alternative to FluentValidation for .NET: no r
 ## Why ZeroAlloc.Validation
 
 - **Nothing allocated on the valid path.** A passing validation allocates 0 B, asserted by allocation regression tests for flat, nested and collection models. FluentValidation 12 allocates 696–3,528 B for the same models.
-- **22.7–145.0× faster than FluentValidation 12** on the valid path, measured side by side in the same BenchmarkDotNet run.
+- **24.5–183.7× faster than FluentValidation 12** on the valid path, measured side by side in the same BenchmarkDotNet run.
 - **Works under NativeAOT and trimming.** The validator is plain generated C#, with no reflection or expression trees; CI publishes and runs a NativeAOT sample on every build.
 - **Mistakes surface at compile time.** A numeric rule on a string, an `[IsInEnum]` on a non-enum or a
   `[CustomValidation]` method with the wrong signature fails the build, not a request.

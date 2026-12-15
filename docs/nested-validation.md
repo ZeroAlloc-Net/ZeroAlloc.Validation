@@ -163,8 +163,9 @@ Nested validation is skipped automatically when the property value is `null`. Th
 ```csharp
 if (instance.ShippingAddress is not null)
 {
-    var nestedResult = _shippingAddressValidator.Validate(instance.ShippingAddress);
-    // prefix and accumulate failures ...
+    int _n = _buf.Count;
+    _shippingAddressValidator.ValidateInto(instance.ShippingAddress, ref _buf);
+    if (_buf.Count > _n) _buf.PrefixFrom(_n, "ShippingAddress");
 }
 ```
 
