@@ -216,6 +216,47 @@ public class AllocationRegressionTests
         Assert.Equal(OneFailureArray + 48, AllocationGate.MeasureBytesPerCall(Iterations, () => validator.Validate(model)));
     }
 
+    private static AllocGraphOrder GraphOrder(string thirdSku) => new()
+    {
+        Customer = "Ada",
+        Email = "ada@example.com",
+        Total = 120m,
+        Shipping = new AllocGraphAddress { City = "Utrecht", PostCode = "35121" },
+        Lines =
+        [
+            new() { Sku = "SKU-001", Quantity = 1 },
+            new() { Sku = "SKU-002", Quantity = 2 },
+            new() { Sku = thirdSku, Quantity = 3 },
+            new() { Sku = "SKU-004", Quantity = 4 },
+            new() { Sku = "SKU-005", Quantity = 5 },
+        ],
+    };
+
+    private static AllocGraphOrderValidator GraphValidator() =>
+        new(new AllocGraphAddressValidator(), new AllocGraphLineValidator());
+
+    [Fact]
+    public void NestedGraph_ValidPath_AllocatesNothing()
+    {
+        var validator = GraphValidator();
+        var model = GraphOrder("SKU-003");
+
+        AllocationGate.AssertBudget(0, Iterations, () => validator.Validate(model), "NestedGraph_ValidPath_AllocatesNothing");
+    }
+
+    [Fact]
+    public void NestedGraph_InvalidLine_AllocatesResultArrayAndPathOnly()
+    {
+        var validator = GraphValidator();
+        // "x" fails Length(3, 8) only, so the order reports one failure.
+        var model = GraphOrder("x");
+
+        // Issue #438: the line writes into the order's buffer, so the order's one-failure array,
+        // 56 B, and the path "Lines[2].Sku", 48 B, are all that is allocated. Before, the line's
+        // own result array added another 56 B.
+        Assert.Equal(OneFailureArray + 48, AllocationGate.MeasureBytesPerCall(Iterations, () => validator.Validate(model)));
+    }
+
     [Fact]
     public void ArrayCollection_ValidPath_AllocatesNothing()
     {
