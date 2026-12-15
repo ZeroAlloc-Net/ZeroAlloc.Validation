@@ -68,4 +68,70 @@ public class ValidateIntoTests
     [Fact]
     public void CustomValidationModel_AddsCustomFailure() =>
         AssertMatchesValidate(new CustomValidationModelValidator(), new CustomValidationModel { Reference = "", RequiresPromo = true }, 2);
+
+    private static string[] Names(ValidationResult result) =>
+        result.Failures.ToArray().Select(f => f.PropertyName).ToArray();
+
+    [Fact]
+    public void ThreeLevelGraph_ReportsFullPathsInDeclarationOrder()
+    {
+        var validator = new IntoOrderValidator(new IntoAddressValidator(), new IntoLineValidator(new IntoAddressValidator()));
+        var model = new IntoOrder
+        {
+            Customer = "",
+            Shipping = new IntoAddress { City = "", PostCode = "1" },
+            Lines =
+            [
+                new IntoLine { Sku = "a", Address = new IntoAddress { City = "c", PostCode = "1" } },
+                new IntoLine { Sku = "b" },
+                new IntoLine { Sku = "", Address = new IntoAddress { City = "", PostCode = "" } },
+            ],
+        };
+
+        Assert.Equal(
+            new[] { "Customer", "Shipping.City", "Lines[2].Sku", "Lines[2].Address.City", "Lines[2].Address.PostCode" },
+            Names(validator.Validate(model)),
+            StringComparer.Ordinal);
+    }
+
+    [Fact]
+    public void ThreeLevelGraph_NestedInBuffer_PrefixesOnlyItsOwnFailures()
+    {
+        var validator = new IntoOrderValidator(new IntoAddressValidator(), new IntoLineValidator(new IntoAddressValidator()));
+        var model = new IntoOrder { Customer = "x", Lines = [new IntoLine { Sku = "", Address = new IntoAddress { City = "c", PostCode = "" } }] };
+
+        var names = Into(validator, model).Select(f => f.PropertyName);
+
+        Assert.Equal(new[] { "Existing", "Lines[0].Sku", "Lines[0].Address.PostCode" }, names, StringComparer.Ordinal);
+    }
+
+    [Fact]
+    public void FailFastChild_AfterFailingParentRule_StillReportsItsFirstGroup()
+    {
+        var validator = new IntoFailFastParentValidator(new FailFastMixedModelValidator());
+        var model = new IntoFailFastParent { Name = "", Child = new FailFastMixedModel { PlayerId = "", Region = "" } };
+
+        Assert.Equal(new[] { "Name", "Child.PlayerId" }, Names(validator.Validate(model)), StringComparer.Ordinal);
+    }
+
+    [Fact]
+    public void CustomValidationChild_FailuresArePrefixed()
+    {
+        var validator = new IntoCustomParentValidator(new CustomValidationModelValidator());
+        var model = new IntoCustomParent { Child = new CustomValidationModel { Reference = "", RequiresPromo = true } };
+
+        Assert.Equal(new[] { "Child.Reference", "Child.PromoCode" }, Names(validator.Validate(model)), StringComparer.Ordinal);
+    }
+
+    [Fact]
+    public void ChildWithSyncBehavior_NestedCall_RunsBehaviorOnce()
+    {
+        var validator = new IntoAuditedParentValidator(new IntoAuditedChildValidator());
+        IntoChildAuditBehavior.Calls = 0;
+
+        var result = validator.Validate(new IntoAuditedParent { Child = new IntoAuditedChild { Code = "" } });
+
+        Assert.Equal(1, IntoChildAuditBehavior.Calls);
+        Assert.Equal(new[] { "Child.Code" }, Names(result), StringComparer.Ordinal);
+    }
 }

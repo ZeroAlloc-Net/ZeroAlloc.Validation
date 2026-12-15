@@ -626,20 +626,6 @@ internal static class RuleEmitter
         sb.AppendLine();
     }
 
-    /// <summary>
-    /// Wraps a statement that reads a field of a <c>ref readonly ValidationFailure</c>. EPS06
-    /// (ErrorProne.NET.Structs) does not recognise that <c>init</c>-only auto-properties on a
-    /// <c>readonly struct</c> cannot mutate it, so it reports a defensive copy that the compiler
-    /// never actually emits for a readonly struct. Filed upstream at
-    /// https://github.com/SergeyTeplyakov/ErrorProne.NET/issues; tracked internally as #213.
-    /// Scoped to the one statement that trips it, so the pragma does not hide a real EPS06
-    /// finding anywhere else in the generated file.
-    /// </summary>
-    private static void AppendFailureCopyPragma(StringBuilder sb, bool disable) =>
-        sb.AppendLine(disable
-            ? "#pragma warning disable EPS06 // false positive: ValidationFailure is a readonly struct, see #213"
-            : "#pragma warning restore EPS06");
-
     private static void EmitNestedValidators(
         StringBuilder sb,
         List<IPropertySymbol> nestedProperties,
@@ -671,11 +657,14 @@ internal static class RuleEmitter
         }
         else
         {
-            sb.AppendLine($"            var nestedResult = {validatorField}.Validate({access});");
-            sb.AppendLine("            foreach (ref readonly var f in nestedResult.Failures)");
-            AppendFailureCopyPragma(sb, disable: true);
-            sb.AppendLine($"                _buf.Add(new global::ZeroAlloc.Validation.ValidationFailure {{ PropertyName = \"{propName}.\" + f.PropertyName, ErrorMessage = f.ErrorMessage, ErrorCode = f.ErrorCode, Severity = f.Severity }});");
-            AppendFailureCopyPragma(sb, disable: false);
+            // The child writes into this buffer, issue #438, under paths relative to itself; the
+            // prefix is applied only when it added a failure, so the valid path builds no string.
+            // The block scopes _n, a value-type member having no null guard to open one.
+            if (!needsPropGuard) sb.AppendLine("        {");
+            sb.AppendLine("            int _n = _buf.Count;");
+            sb.AppendLine($"            {validatorField}.ValidateInto({access}, ref _buf);");
+            sb.AppendLine($"            if (_buf.Count > _n) _buf.PrefixFrom(_n, \"{propName}\");");
+            if (!needsPropGuard) sb.AppendLine("        }");
         }
         if (needsPropGuard)
         {
@@ -768,11 +757,11 @@ internal static class RuleEmitter
         }
         else
         {
-            sb.AppendLine($"                    var {varName}Result = {validatorField}.Validate({varName}Item);");
-            sb.AppendLine($"                    foreach (ref readonly var f in {varName}Result.Failures)");
-            AppendFailureCopyPragma(sb, disable: true);
-            sb.AppendLine($"                        _buf.Add(new global::ZeroAlloc.Validation.ValidationFailure {{ PropertyName = \"{propName}[\" + {varName}Idx + \"].\" + f.PropertyName, ErrorMessage = f.ErrorMessage, ErrorCode = f.ErrorCode, Severity = f.Severity }});");
-            AppendFailureCopyPragma(sb, disable: false);
+            // As for a nested member: the item writes into this buffer and is prefixed only when
+            // it added a failure, issue #438.
+            sb.AppendLine($"                    int {varName}N = _buf.Count;");
+            sb.AppendLine($"                    {validatorField}.ValidateInto({varName}Item, ref _buf);");
+            sb.AppendLine($"                    if (_buf.Count > {varName}N) _buf.PrefixFrom({varName}N, \"{propName}\", {varName}Idx);");
         }
         if (needsItemGuard)
         {

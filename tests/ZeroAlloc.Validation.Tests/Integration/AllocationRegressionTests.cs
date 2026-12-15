@@ -195,10 +195,25 @@ public class AllocationRegressionTests
         var validator = new AllocParentModelValidator(new AllocChildModelValidator());
         var model = new AllocParentModel { Name = "ok", Child = new AllocChildModel { Code = "" } };
 
-        // One failure surfaces from the child and is re-wrapped by the parent, so the child's
-        // result array and the parent's are both in play: 56 B each, plus 48 B for the prefixed
-        // property name "Child.Code".
-        Assert.Equal(2 * OneFailureArray + 48, AllocationGate.MeasureBytesPerCall(Iterations, () => validator.Validate(model)));
+        // The child writes into the parent's buffer, issue #438, so only the parent's result array
+        // is built, 56 B, plus 48 B for the prefixed property name "Child.Code".
+        Assert.Equal(OneFailureArray + 48, AllocationGate.MeasureBytesPerCall(Iterations, () => validator.Validate(model)));
+    }
+
+    [Fact]
+    public void CollectionModel_ItemFailure_AllocatesResultArrayAndPathOnly()
+    {
+        var validator = new AllocCollectionModelValidator(new AllocChildModelValidator());
+        var model = new AllocCollectionModel
+        {
+            Name = "ok",
+            Items = [new() { Code = "a" }, new() { Code = "" }, new() { Code = "c" }]
+        };
+
+        // The item writes into the parent's buffer, issue #438: the parent's one-failure array,
+        // 56 B, and the path "Items[1].Code", 48 B. The index text of a small index is cached by
+        // the runtime, and the path is built in one concatenation, so nothing else is allocated.
+        Assert.Equal(OneFailureArray + 48, AllocationGate.MeasureBytesPerCall(Iterations, () => validator.Validate(model)));
     }
 
     [Fact]

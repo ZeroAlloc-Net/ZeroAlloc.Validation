@@ -770,7 +770,7 @@ public class MirroredCallWarningTests
     /// validated through its validator, as before; only an error-level one is left out.
     /// </summary>
     [Theory]
-    [InlineData("[Obsolete] public Address? Home { get; set; }", "_homeValidator.Validate(instance.Home)")]
+    [InlineData("[Obsolete] public Address? Home { get; set; }", "_homeValidator.ValidateInto(instance.Home, ref _buf)")]
     [InlineData("[Obsolete(\"use another\")] public List<Address> Homes { get; set; } = new();", "_homesValidator")]
     public void Obsolete_warning_nested_or_collection_property_is_still_validated(string property, string expected)
     {
