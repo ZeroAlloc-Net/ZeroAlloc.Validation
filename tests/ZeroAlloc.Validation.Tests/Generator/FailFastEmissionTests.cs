@@ -132,7 +132,7 @@ public class FailFastEmissionTests
 
         return string.Join(
             "\n",
-            result.Results.SelectMany(r => r.GeneratedSources).Select(s => s.SourceText.ToString()));
+            result.Results.SelectMany(r => r.GeneratedSources).Select(s => GeneratorTestHelper.WithoutValidateInto(s.SourceText.ToString())));
     }
 
     private static CSharpCompilation CreateCompilation(string source)

@@ -458,7 +458,7 @@ public class InheritanceDiagnosticTests
             }
             """;
 
-        Assert.Equal(1, CountOccurrences(GeneratedSource(source), ".CheckAudit()"));
+        Assert.Equal(1, CountOccurrences(GeneratorTestHelper.WithoutValidateInto(GeneratedSource(source)), ".CheckAudit()"));
         Assert.Empty(CompileWithGenerator(source));
     }
 
@@ -537,7 +537,7 @@ public class InheritanceDiagnosticTests
         var result = RunGenerator(source);
 
         Assert.Empty(ZeroAllocDiagnosticIds(result));
-        Assert.Equal(1, CountOccurrences(GeneratedSource(result), ".CheckAudit()"));
+        Assert.Equal(1, CountOccurrences(GeneratorTestHelper.WithoutValidateInto(GeneratedSource(result)), ".CheckAudit()"));
         Assert.Empty(CompileWithGenerator(source));
     }
 

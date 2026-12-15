@@ -114,7 +114,7 @@ public class GeneratorRuleEmissionTests
             }
             """;
 
-        var generated = RunGeneratorGetSource(source);
+        var generated = GeneratorTestHelper.WithoutValidateInto(RunGeneratorGetSource(source));
         // Name has else if (stop mode), but Age rules use separate if (continue mode)
         // The generated code has exactly one "else if" (for Name's second rule)
         var elseIfCount = CountOccurrences(generated, "else if");
@@ -1396,7 +1396,7 @@ public class GeneratorRuleEmissionTests
             }
             """;
 
-        var generated = RunGeneratorGetSource(source);
+        var generated = GeneratorTestHelper.WithoutValidateInto(RunGeneratorGetSource(source));
         Assert.DoesNotContain("_b0 = _buf.Count", generated, StringComparison.Ordinal);
         Assert.DoesNotContain("_buf", generated, StringComparison.Ordinal);
         Assert.DoesNotContain("Array.Copy", generated, StringComparison.Ordinal);

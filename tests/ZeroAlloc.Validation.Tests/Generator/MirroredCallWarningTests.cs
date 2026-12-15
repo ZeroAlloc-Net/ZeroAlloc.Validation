@@ -944,7 +944,7 @@ public class MirroredCallWarningTests
         """;
 
     private static string GeneratedValidator(GeneratorDriverRunResult result) =>
-        GeneratorTestHelper.GetGeneratedSource(result, "TestModels.RequestValidator.g.cs");
+        GeneratorTestHelper.WithoutValidateInto(GeneratorTestHelper.GetGeneratedSource(result, "TestModels.RequestValidator.g.cs"));
 
     private static Diagnostic SingleZV0032(GeneratorDriverRunResult result)
     {
