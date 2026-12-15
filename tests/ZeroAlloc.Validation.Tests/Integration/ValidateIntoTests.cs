@@ -134,4 +134,36 @@ public class ValidateIntoTests
         Assert.Equal(1, IntoChildAuditBehavior.Calls);
         Assert.Equal(new[] { "Child.Code" }, Names(result), StringComparer.Ordinal);
     }
+
+    [Fact]
+    public void ValueTypeNestedMembers_BesideAReferenceMember_ReportEachPath()
+    {
+        var validator = new IntoStructHolderValidator(new IntoPointValidator(), new IntoPointValidator(), new IntoAddressValidator());
+        var model = new IntoStructHolder { A = new IntoPoint { X = 0 }, B = new IntoPoint { X = 0 }, C = new IntoAddress { City = "", PostCode = "1" } };
+
+        Assert.Equal(new[] { "A.X", "B.X", "C.City" }, Names(validator.Validate(model)), StringComparer.Ordinal);
+    }
+
+    [Fact]
+    public void ValueTypeNestedMembers_UnderFailFast_StopAtTheFirstFailingMember()
+    {
+        var validator = new IntoStructFailFastHolderValidator(new IntoPointValidator(), new IntoPointValidator(), new IntoAddressValidator());
+        var model = new IntoStructFailFastHolder { A = new IntoPoint { X = 1 }, B = new IntoPoint { X = 0 }, C = new IntoAddress { City = "" } };
+
+        Assert.Equal(new[] { "B.X" }, Names(validator.Validate(model)), StringComparer.Ordinal);
+    }
+
+    [Fact]
+    public void SkippingChild_BetweenMembers_DoesNotEndTheParent()
+    {
+        var validator = new IntoSkipParentValidator(new SkipWhenModelValidator(), new SkipWhenModelValidator());
+        var model = new IntoSkipParent
+        {
+            A = new SkipWhenModel { Name = "", IsDraft = true },
+            After = "",
+            B = new SkipWhenModel { Name = "" },
+        };
+
+        Assert.Equal(new[] { "After", "B.Name" }, Names(validator.Validate(model)), StringComparer.Ordinal);
+    }
 }
