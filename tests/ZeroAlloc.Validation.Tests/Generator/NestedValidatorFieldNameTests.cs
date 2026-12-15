@@ -45,9 +45,9 @@ public class NestedValidatorFieldNameTests
             "public ModelValidator(global::ZeroAlloc.Validation.ValidatorFor<global::MyApp.Child> addressValidator, "
                 + "global::ZeroAlloc.Validation.ValidatorFor<global::MyApp.Child> address3Validator, global::ZeroAlloc.Validation.ValidatorFor<global::MyApp.Child> address2Validator)",
             validator, StringComparison.Ordinal);
-        Assert.Contains("_addressValidator.Validate(instance.Address)", validator, StringComparison.Ordinal);
-        Assert.Contains("_address3Validator.Validate(instance.address)", validator, StringComparison.Ordinal);
-        Assert.Contains("_address2Validator.Validate(_c0Item)", validator, StringComparison.Ordinal);
+        Assert.Contains("_addressValidator.ValidateInto(instance.Address, ref _buf)", validator, StringComparison.Ordinal);
+        Assert.Contains("_address3Validator.ValidateInto(instance.address, ref _buf)", validator, StringComparison.Ordinal);
+        Assert.Contains("_address2Validator.ValidateInto(_c0Item, ref _buf)", validator, StringComparison.Ordinal);
         Assert.Contains(
             "/// <param name=\"address3Validator\">The validator for the nested <c>address</c> member.</param>",
             validator, StringComparison.Ordinal);
@@ -76,7 +76,7 @@ public class NestedValidatorFieldNameTests
         var (compilation, validator) = Run(source);
 
         Assert.Empty(Errors(compilation));
-        Assert.Contains("_address2Validator.Validate(_c0Item)", validator, StringComparison.Ordinal);
+        Assert.Contains("_address2Validator.ValidateInto(_c0Item, ref _buf)", validator, StringComparison.Ordinal);
     }
 
     [Fact]

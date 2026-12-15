@@ -39,6 +39,9 @@ public class GenericValidateTypeDiagnosticTests
         { $$"""[Validate] public class Box<Validate> { {{Rule}} }""", "MyApp.Box<Validate>", "Validate", MemberName },
         { $$"""[Validate] public class Box<ValidateAsync> { {{Rule}} }""", "MyApp.Box<ValidateAsync>", "ValidateAsync", MemberName },
         { $$"""public class Outer<ValidateAsync> { [Validate] public class Inner { {{Rule}} } }""", "MyApp.Outer<ValidateAsync>.Inner", "ValidateAsync", MemberName },
+        // ValidateInto, the override of a synchronous validator, #438.
+        { $$"""[Validate] public class Box<ValidateInto> { {{Rule}} }""", "MyApp.Box<ValidateInto>", "ValidateInto", MemberName },
+        { $$"""public class Outer<ValidateInto> { [Validate] public class Inner { {{Rule}} } }""", "MyApp.Outer<ValidateInto>.Inner", "ValidateInto", MemberName },
         { $$"""[Validate] public class Box<__Regex_Name> { {{Rule}} }""", "MyApp.Box<__Regex_Name>", "__Regex_Name", MemberName },
         { $$"""[Validate] public class Box<__Rule_Name_0> { {{Rule}} }""", "MyApp.Box<__Rule_Name_0>", "__Rule_Name_0", MemberName },
         { $$"""[Validate] public class Box<__ValidateAsyncCore> { {{Rule}} }""", "MyApp.Box<__ValidateAsyncCore>", "__ValidateAsyncCore", MemberName },

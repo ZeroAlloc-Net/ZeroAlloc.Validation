@@ -126,4 +126,25 @@ internal static class GeneratorTestHelper
             .SelectMany(r => r.GeneratedSources)
             .First(s => string.Equals(s.HintName, hintName, StringComparison.Ordinal))
             .SyntaxTree;
+
+    /// <summary>
+    /// <paramref name="generated"/> without the generated <c>ValidateInto</c> override, issue #438.
+    /// That override is a second emission of the rule body, so a test that counts a line, a call or
+    /// a field use in the <c>Validate</c> body reads the source through this. The override has its
+    /// own tests in <c>ValidateIntoEmissionTests</c> and <c>Integration/ValidateIntoTests</c>.
+    /// </summary>
+    public static string WithoutValidateInto(string generated)
+    {
+        var at = generated.IndexOf("public override void ValidateInto(", System.StringComparison.Ordinal);
+        if (at < 0)
+            return generated;
+        var start = generated.LastIndexOf("/// <inheritdoc/>", at, System.StringComparison.Ordinal);
+        // The method's closing brace, at member indentation; matched up to the line break so the
+        // helper works whether the generator wrote \n or \r\n.
+        var close = generated.IndexOf("\n    }", at, System.StringComparison.Ordinal);
+        if (start < 0 || close < 0)
+            throw new System.InvalidOperationException("The ValidateInto override is not in the expected shape.");
+        var end = generated.IndexOf('\n', close + 1);
+        return generated[..start] + (end < 0 ? "" : generated[(end + 1)..]);
+    }
 }

@@ -1,1 +1,4 @@
 #nullable enable
+virtual ZeroAlloc.Validation.ValidatorFor<T>.ValidateInto(T instance, ref ZeroAlloc.Validation.Internal.FailureBuffer buffer) -> void
+ZeroAlloc.Validation.Internal.FailureBuffer.PrefixFrom(int start, string! propertyName) -> void
+ZeroAlloc.Validation.Internal.FailureBuffer.PrefixFrom(int start, string! propertyName, int index) -> void

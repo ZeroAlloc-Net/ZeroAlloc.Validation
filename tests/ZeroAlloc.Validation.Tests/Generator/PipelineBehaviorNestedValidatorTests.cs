@@ -195,7 +195,7 @@ public class PipelineBehaviorNestedValidatorTests
     /// <summary>The body reads each nested validator as <c>s{depth}._field</c>, not as <c>this</c>.</summary>
     private static void AssertNestedValidatorsReadThroughState(string src)
     {
-        Assert.Matches(@"\bs\d+\._\w+\.Validate(Async)?\(", src);
+        Assert.Matches(@"\bs\d+\._\w+\.Validate(Into|Async)?\(", src);
     }
 
     private static (GeneratorDriverRunResult Result, Compilation Output) Run(string source)

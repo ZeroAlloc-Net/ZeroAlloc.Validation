@@ -52,19 +52,16 @@ public sealed class OrderValidator : ValidatorFor<Order>
 
         if (instance.ShippingAddress is not null)
         {
-            var nestedResult = _shippingAddressValidator.Validate(instance.ShippingAddress);
-            foreach (ref readonly var f in nestedResult.Failures)
-                _buf.Add(new ValidationFailure
-                {
-                    PropertyName = "ShippingAddress." + f.PropertyName,
-                    ErrorMessage = f.ErrorMessage,
-                    ErrorCode    = f.ErrorCode,
-                    Severity     = f.Severity
-                });
+            int _n = _buf.Count;
+            _shippingAddressValidator.ValidateInto(instance.ShippingAddress, ref _buf);
+            if (_buf.Count > _n) _buf.PrefixFrom(_n, "ShippingAddress");
         }
 
         // ...
     }
+
+    // The same rules again, adding to the caller's buffer, for when Order is itself nested.
+    public override void ValidateInto(Order instance, ref FailureBuffer buffer) { /* ... */ }
 }
 ```
 
@@ -100,7 +97,9 @@ same closing again, and is composed as for a non-generic model.
 
 ## Failure path prefixing
 
-Failures from the nested validator are prefixed with the parent property name and a dot before being added to the outer result buffer. A failure on `Street` inside `ShippingAddress` surfaces as `"ShippingAddress.Street"`.
+The nested validator adds its failures straight to the outer validator's buffer through `ValidateInto`, under paths relative to the nested object. The outer validator then prefixes the failures that call added with the parent property name and a dot, or with the property name and index for a collection item. A failure on `Street` inside `ShippingAddress` surfaces as `"ShippingAddress.Street"`, and one on `Sku` in the third line as `"Lines[2].Sku"`. No result array is built per nested object, and a path string is built only for a failure.
+
+`ValidateInto` is infrastructure for generated code and hidden from IntelliSense. A hand-written `ValidatorFor<T>`, such as one used with `[ValidateWith]`, does not need to override it: the default calls `Validate` and adds its failures, which costs one result array per call that fails. A generated validator with synchronous pipeline behaviors keeps that default too, so its behaviors still run when it is nested. `ValidateAsync` validates nested objects through `ValidateAsync` and merges their results, as before.
 
 ```csharp
 // Without DI — pass nested validator manually
@@ -164,8 +163,9 @@ Nested validation is skipped automatically when the property value is `null`. Th
 ```csharp
 if (instance.ShippingAddress is not null)
 {
-    var nestedResult = _shippingAddressValidator.Validate(instance.ShippingAddress);
-    // prefix and accumulate failures ...
+    int _n = _buf.Count;
+    _shippingAddressValidator.ValidateInto(instance.ShippingAddress, ref _buf);
+    if (_buf.Count > _n) _buf.PrefixFrom(_n, "ShippingAddress");
 }
 ```
 
@@ -178,9 +178,9 @@ flowchart TD
     A[OrderValidator.Validate] --> B[Validate Reference]
     B --> C{ShippingAddress null?}
     C -- yes --> D[Add NotNull failure]
-    C -- no --> E[AddressValidator.Validate]
-    E --> F[Prefix failures with 'ShippingAddress.']
-    F --> G[Add to outer buffer]
+    C -- no --> E[AddressValidator.ValidateInto adds to the outer buffer]
+    E --> F[Prefix the added failures with 'ShippingAddress.']
+    F --> G[Continue with the next member]
     D --> H[Return ValidationResult]
     G --> H
 ```

@@ -210,7 +210,7 @@ public class GuardedConditionEmissionTests
     /// <summary>The one line in <paramref name="generated"/> that opens the rule on <c>Foo.Amount</c>, trimmed.</summary>
     private static string FindRuleLine(string generated, string path)
     {
-        var lines = generated.Split('\n').Select(l => l.Trim()).ToArray();
+        var lines = GeneratorTestHelper.WithoutValidateInto(generated).Split('\n').Select(l => l.Trim()).ToArray();
         var at = Assert.Single(
             Enumerable.Range(0, lines.Length),
             i => lines[i].StartsWith("if (", StringComparison.Ordinal)

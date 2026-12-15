@@ -230,7 +230,7 @@ public sealed class ValidatorGenerator : IIncrementalGenerator
             + "compiler already warns about with CS0693, or one is named like the validator itself, "
             + "the validator cannot declare them. Nor can it declare one named like a member it "
             + "declares or reserves, since a type parameter shares the validator's declaration "
-            + "space: Validate, ValidateAsync, a name starting with two underscores, or an "
+            + "space: Validate, ValidateAsync, ValidateInto, a name starting with two underscores, or an "
             + "underscore, a name and Validator, as in _addressValidator. No validator is generated, "
             + "and the Inject, Options and ASP.NET Core glue leave the type out. Rename the type "
             + "parameter.");
@@ -659,6 +659,7 @@ public sealed class ValidatorGenerator : IIncrementalGenerator
         else
         {
             EmitValidateMethod(sb, classSymbol, compilation, modelName, syncBehaviors, fields, chains);
+            EmitValidateIntoOverride(sb, classSymbol, compilation, modelName, syncBehaviors, fields);
             EmitValidateAsyncOverride(sb, classSymbol, compilation, modelName, asyncBehaviors, fields, chains);
         }
 
@@ -708,6 +709,32 @@ public sealed class ValidatorGenerator : IIncrementalGenerator
             var chain = chains.Emit(syncBehaviors, syncShape);
             sb.AppendLine($"        return {chain};");
         }
+        sb.AppendLine("    }");
+    }
+
+    /// <summary>
+    /// The <c>ValidateInto</c> override, issue #438: the rule body again, adding to the caller's
+    /// buffer, so a generated parent builds no result array per nested child. A model with
+    /// synchronous pipeline behaviors keeps the base implementation, which calls <c>Validate</c>,
+    /// so its behaviors still run when it is nested; so does one that must validate
+    /// asynchronously, whose <c>Validate</c> throws.
+    /// </summary>
+    private static void EmitValidateIntoOverride(
+        System.Text.StringBuilder sb,
+        INamedTypeSymbol classSymbol,
+        Compilation compilation,
+        string modelName,
+        List<global::ZeroAlloc.Pipeline.Generators.PipelineBehaviorInfo> syncBehaviors,
+        GeneratedFields fields)
+    {
+        if (syncBehaviors.Count > 0)
+            return;
+
+        sb.AppendLine();
+        sb.AppendLine("    /// <inheritdoc/>");
+        sb.AppendLine($"    public override void ValidateInto({modelName} instance, ref global::ZeroAlloc.Validation.Internal.FailureBuffer buffer)");
+        sb.AppendLine("    {");
+        RuleEmitter.EmitValidateBody(sb, classSymbol, compilation, "instance", fields, into: true);
         sb.AppendLine("    }");
     }
 
