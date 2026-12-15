@@ -230,7 +230,7 @@ public sealed class ValidatorGenerator : IIncrementalGenerator
             + "compiler already warns about with CS0693, or one is named like the validator itself, "
             + "the validator cannot declare them. Nor can it declare one named like a member it "
             + "declares or reserves, since a type parameter shares the validator's declaration "
-            + "space: Validate, ValidateAsync, a name starting with two underscores, or an "
+            + "space: Validate, ValidateAsync, ValidateInto, a name starting with two underscores, or an "
             + "underscore, a name and Validator, as in _addressValidator. No validator is generated, "
             + "and the Inject, Options and ASP.NET Core glue leave the type out. Rename the type "
             + "parameter.");
