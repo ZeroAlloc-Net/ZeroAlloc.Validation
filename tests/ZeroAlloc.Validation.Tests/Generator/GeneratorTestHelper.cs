@@ -139,7 +139,12 @@ internal static class GeneratorTestHelper
         if (at < 0)
             return generated;
         var start = generated.LastIndexOf("/// <inheritdoc/>", at, System.StringComparison.Ordinal);
-        var end = generated.IndexOf("\n    }\n", at, System.StringComparison.Ordinal);
-        return generated[..start] + generated[(end + "\n    }\n".Length)..];
+        // The method's closing brace, at member indentation; matched up to the line break so the
+        // helper works whether the generator wrote \n or \r\n.
+        var close = generated.IndexOf("\n    }", at, System.StringComparison.Ordinal);
+        if (start < 0 || close < 0)
+            throw new System.InvalidOperationException("The ValidateInto override is not in the expected shape.");
+        var end = generated.IndexOf('\n', close + 1);
+        return generated[..start] + (end < 0 ? "" : generated[(end + 1)..]);
     }
 }

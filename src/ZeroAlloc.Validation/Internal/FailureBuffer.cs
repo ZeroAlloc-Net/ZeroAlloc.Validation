@@ -42,6 +42,7 @@ public ref struct FailureBuffer
     /// </summary>
     public void PrefixFrom(int start, string propertyName)
     {
+        if (start >= _count) return;
         var buf = _buf;
         for (int i = start; i < _count; i++)
         {
