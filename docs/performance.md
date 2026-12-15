@@ -30,14 +30,15 @@ These costs are unavoidable in FluentValidation's architecture because it has no
 
 ## Benchmark environment
 
-Measured 2026-10-21 against **FluentValidation 12.2.0**, the version the benchmark project
-references, on an otherwise idle machine:
+Measured 2026-12-15 against **FluentValidation 12.2.0**, the version the benchmark project
+references, on a shared Linux VM that other workloads were using at the same time, so the
+spread between launches is wider than on an idle machine:
 
 ```
-BenchmarkDotNet v0.15.8, Windows 11 (10.0.26300.9711)
-12th Gen Intel Core i9-12900HK 2.50GHz, 1 CPU, 20 logical and 14 physical cores
-.NET SDK 10.0.402
-  [Host] : .NET 10.0.13 (10.0.13, 10.0.1326.50504), X64 RyuJIT x86-64-v3
+BenchmarkDotNet v0.15.8, Linux Debian GNU/Linux 13 (trixie)
+Intel Core Ultra 7 255H 3.69GHz, 1 CPU, 12 logical and 12 physical cores
+.NET SDK 11.0.101
+  [Host] : .NET 10.0.14 (10.0.14, 10.0.1426.52326), X64 RyuJIT x86-64-v3
 ```
 
 > Allocations are exact. Speed is shown as same-run ratios; absolute timings are not published.
@@ -46,7 +47,7 @@ Each table comes from one BenchmarkDotNet run in which ZeroAlloc.Validation and 
 were measured side by side. `Ratio` is each row's mean time relative to `FV_Valid` in that run, and
 the speedups are FluentValidation's mean divided by ZeroAlloc's from the same run, with the lowest
 and highest of the three launches in brackets. Every benchmark ran out of process in three
-launches, pinned to two performance cores.
+launches, pinned to two cores with `taskset`.
 
 ## Benchmark results — Flat model
 
@@ -55,12 +56,12 @@ Three directly validated properties: `[NotEmpty][MaxLength(50)]`, `[GreaterThan(
 | Method     | Ratio | Allocated | Alloc Ratio |
 |----------- |------:|----------:|------------:|
 | ZA_Valid   |  0.04 |         - |        0.00 |
-| ZA_Invalid |  0.17 |     120 B |        0.18 |
-| FV_Valid   |  1.00 |     664 B |        1.00 |
-| FV_Invalid | 11.59 |    5408 B |        8.14 |
+| ZA_Invalid |  0.18 |     120 B |        0.17 |
+| FV_Valid   |  1.00 |     696 B |        1.00 |
+| FV_Invalid | 11.05 |    5216 B |        7.49 |
 
-**Valid path:** ZeroAlloc is **22.7x faster** (21.2–23.6) and allocates **0 bytes** (vs 664 B).
-**Invalid path:** ZeroAlloc is **68.8x faster** (68.5–69.4) and allocates **45.1x less** (120 B vs 5,408 B).
+**Valid path:** ZeroAlloc is **24.5x faster** (23.7–25.1) and allocates **0 bytes** (vs 696 B).
+**Invalid path:** ZeroAlloc is **62.5x faster** (61.2–64.8) and allocates **43.5x less** (120 B vs 5,216 B).
 
 ## Benchmark results — Nested model
 
@@ -68,13 +69,13 @@ One scalar property plus a required nested object (3 child properties).
 
 | Method     | Ratio | Allocated | Alloc Ratio |
 |----------- |------:|----------:|------------:|
-| ZA_Valid   | 0.010 |         - |        0.00 |
-| ZA_Invalid | 0.285 |     488 B |        0.33 |
+| ZA_Valid   | 0.008 |         - |        0.00 |
+| ZA_Invalid | 0.160 |     368 B |        0.25 |
 | FV_Valid   | 1.000 |    1488 B |        1.00 |
-| FV_Invalid | 5.941 |    6328 B |        4.25 |
+| FV_Invalid | 5.388 |    6032 B |        4.05 |
 
-**Valid path:** ZeroAlloc is **100.3x faster** (97.7–104.5) and allocates **0 bytes** (vs 1,488 B).
-**Invalid path:** ZeroAlloc is **20.9x faster** (20.5–21.1) and allocates **13.0x less** (488 B vs 6,328 B).
+**Valid path:** ZeroAlloc is **128.0x faster** (107.5–144.9) and allocates **0 bytes** (vs 1,488 B).
+**Invalid path:** ZeroAlloc is **33.7x faster** (32.7–34.2) and allocates **16.4x less** (368 B vs 6,032 B).
 
 ## Benchmark results — Collection model
 
@@ -82,13 +83,31 @@ A cart with a string ID and a list of three line items.
 
 | Method     | Ratio | Allocated | Alloc Ratio |
 |----------- |------:|----------:|------------:|
-| ZA_Valid   | 0.007 |         - |        0.00 |
-| ZA_Invalid | 0.154 |     592 B |        0.17 |
+| ZA_Valid   | 0.005 |         - |        0.00 |
+| ZA_Invalid | 0.135 |     392 B |        0.11 |
 | FV_Valid   | 1.000 |    3528 B |        1.00 |
-| FV_Invalid | 3.925 |   11640 B |        3.30 |
+| FV_Invalid | 3.830 |   11264 B |        3.19 |
 
-**Valid path:** ZeroAlloc is **145.0x faster** (137.1–154.9) and allocates **0 bytes** (vs 3,528 B).
-**Invalid path:** ZeroAlloc is **25.5x faster** (24.8–26.3) and allocates **19.7x less** (592 B vs 11,640 B).
+**Valid path:** ZeroAlloc is **183.7x faster** (158.6–201.2) and allocates **0 bytes** (vs 3,528 B).
+**Invalid path:** ZeroAlloc is **28.4x faster** (28.1–28.7) and allocates **28.7x less** (392 B vs 11,264 B).
+
+## Benchmark results — Nested graph against hand-written code
+
+An order with five validated members, a nested address and a list of five lines, the shape
+Iodine.Validation compares against. The baseline is the same rules written as plain `if`s that
+only count failures, so `Ratio` is the cost of the generated validator over the checks
+themselves. `ZA_Invalid` has one failing line and a failing address.
+
+| Method              | Ratio | Allocated |
+|-------------------- |------:|----------:|
+| HandWritten_Valid   |  1.00 |         - |
+| HandWritten_Invalid |  1.00 |         - |
+| ZA_Valid            |  1.32 |         - |
+| ZA_Invalid          |  8.88 |     184 B |
+
+Before nested validators wrote into the parent's failure buffer, the same benchmark measured
+`ZA_Valid` at 1.52 in a run on the same machine, and `ZA_Invalid` allocated 296 B: each failing
+child built its own result array, which the parent then copied.
 
 ## Benchmark results — Precision and enum rules
 
@@ -96,27 +115,27 @@ A cart with a string ID and a list of three line items.
 
 | Method     | Ratio | Allocated | Alloc Ratio |
 |----------- |------:|----------:|------------:|
-| ZA_Valid   | 0.016 |         - |        0.00 |
-| ZA_Invalid | 0.023 |      88 B |        0.11 |
-| FV_Valid   | 1.000 |     816 B |        1.00 |
-| FV_Invalid | 3.006 |    6824 B |        8.36 |
+| ZA_Valid   |  0.02 |         - |        0.00 |
+| ZA_Invalid |  0.03 |      88 B |        0.11 |
+| FV_Valid   |  1.00 |     816 B |        1.00 |
+| FV_Invalid |  3.18 |    6593 B |        8.08 |
 
-**Valid path:** ZeroAlloc is **61.1x faster** (60.5–61.5) and allocates **0 bytes** (vs 816 B).
-**Invalid path:** ZeroAlloc is **129.0x faster** (127.9–129.9) and allocates **77.5x less** (88 B vs 6,824 B).
+**Valid path:** ZeroAlloc is **42.5x faster** (41.9–43.1) and allocates **0 bytes** (vs 816 B).
+**Invalid path:** ZeroAlloc is **108.3x faster** (107.4–109.8) and allocates **74.9x less** (88 B vs 6,593 B).
 
 ## Summary
 
 <!-- BENCH:START -->
-_Last refreshed: 2026-10-21, against FluentValidation 12.2.0. Allocations are exact. Speed is shown as same-run ratios; absolute timings are not published. Speedups are FluentValidation's mean divided by ZeroAlloc's, from the same BenchmarkDotNet run._
+_Last refreshed: 2026-12-15, against FluentValidation 12.2.0. Allocations are exact. Speed is shown as same-run ratios; absolute timings are not published. Speedups are FluentValidation's mean divided by ZeroAlloc's, from the same BenchmarkDotNet run._
 
 | Scenario | Speedup (valid) | Speedup (invalid) | ZA alloc (valid) | FV alloc (valid) | ZA alloc (invalid) | FV alloc (invalid) |
 |---|---:|---:|---:|---:|---:|---:|
-| Flat | **22.7×** | 68.8× | **0 B** | 664 B | 120 B | 5,408 B |
-| Nested | **100.3×** | 20.9× | **0 B** | 1,488 B | 488 B | 6,328 B |
-| Collection (3 items) | **145.0×** | 25.5× | **0 B** | 3,528 B | 592 B | 11,640 B |
-| Precision and enum | **61.1×** | 129.0× | **0 B** | 816 B | 88 B | 6,824 B |
+| Flat | **24.5×** | 62.5× | **0 B** | 696 B | 120 B | 5,216 B |
+| Nested | **128.0×** | 33.7× | **0 B** | 1,488 B | 368 B | 6,032 B |
+| Collection (3 items) | **183.7×** | 28.4× | **0 B** | 3,528 B | 392 B | 11,264 B |
+| Precision and enum | **42.5×** | 108.3× | **0 B** | 816 B | 88 B | 6,593 B |
 
-ZeroAlloc.Validation is **22.7–145.0× faster** than FluentValidation 12 on the valid path with **zero heap allocation**. On the invalid path it is 20.9–129.0× faster and allocates 13.0–77.5× less. FluentValidation allocates on every call, valid or not, for its per-call `List<ValidationFailure>` and validation context.
+ZeroAlloc.Validation is **24.5–183.7× faster** than FluentValidation 12 on the valid path with **zero heap allocation**. On the invalid path it is 28.4–108.3× faster and allocates 16.4–74.9× less. FluentValidation allocates on every call, valid or not, for its per-call `List<ValidationFailure>` and validation context.
 <!-- BENCH:END -->
 
 ### Invalid-path figures in the benchmarks
@@ -126,11 +145,17 @@ in the table below. Each figure is exactly the result arrays plus the nested pro
 
 - **Flat, 120 B:** one result array holding 3 failures, a 24-byte header plus 3 × 32 bytes.
 - **Precision and enum, 88 B:** one result array holding 2 failures.
-- **Nested, 488 B:** the child validator's 3-failure array, 120 B; the parent's 4-failure array,
-  152 B; and the three path strings `ShippingAddress.Street`, `ShippingAddress.City` and
-  `ShippingAddress.PostalCode`, 72, 64 and 80 B.
-- **Collection, 592 B:** the three items' result arrays, 88, 56 and 56 B; the parent's 5-failure
-  array, 184 B; and the four path strings such as `Items[0].Sku`, 48, 56, 56 and 48 B.
+- **Nested, 368 B:** the parent's 4-failure array, 152 B, and the three path strings
+  `ShippingAddress.Street`, `ShippingAddress.City` and `ShippingAddress.PostalCode`, 72, 64 and
+  80 B.
+- **Collection, 392 B:** the parent's 5-failure array, 184 B, and the four path strings such as
+  `Items[0].Sku`, 48, 56, 56 and 48 B.
+- **Nested graph, 184 B:** the 2-failure array, 88 B, and the paths `Shipping.City` and
+  `Lines[2].Sku`, 48 B each.
+
+A nested or collection child adds its failures straight to the parent's buffer, so no result
+array is built per child. Until 3.1 each failing child built its own array, which put the nested
+benchmark at 488 B and the collection benchmark at 592 B.
 
 The 304, 608 and 856 B these benchmarks reported before were measured before the failure buffer
 moved to `ArrayPool`, when the staging buffer itself was allocated on every failing call.

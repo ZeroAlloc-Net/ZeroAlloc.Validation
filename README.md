@@ -78,11 +78,11 @@ Optional packages:
 
 | Scenario | Speedup vs FluentValidation 12 | Allocated (valid) |
 |---|---:|---:|
-| Flat model | 22.7× | 0 B vs 664 B |
-| Nested model | 100.3× | 0 B vs 1,488 B |
-| Collection, 3 items | 145.0× | 0 B vs 3,528 B |
+| Flat model | 24.5× | 0 B vs 696 B |
+| Nested model | 128.0× | 0 B vs 1,488 B |
+| Collection, 3 items | 183.7× | 0 B vs 3,528 B |
 
-Valid path, FluentValidation 12.2.0, measured 2026-10-21. Allocations are exact. Speed is shown as same-run ratios; absolute timings are not published. On the invalid path ZeroAlloc is 20.9–129.0× faster and allocates 13.0–77.5× less. See [Performance](https://github.com/ZeroAlloc-Net/ZeroAlloc.Validation/blob/main/docs/performance.md) for the full results.
+Valid path, FluentValidation 12.2.0, measured 2026-12-15. Allocations are exact. Speed is shown as same-run ratios; absolute timings are not published. On the invalid path ZeroAlloc is 28.4–108.3× faster and allocates 16.4–74.9× less. On a nested order graph it runs at 1.32× the time of the same rules written by hand. See [Performance](https://github.com/ZeroAlloc-Net/ZeroAlloc.Validation/blob/main/docs/performance.md) for the full results.
 
 ## Learn more
 
