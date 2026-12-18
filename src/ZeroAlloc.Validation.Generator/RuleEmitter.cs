@@ -1579,7 +1579,7 @@ internal static class RuleEmitter
             ExclusiveBetweenFqn      => CompareValue(access, valueType, v => $"!({toDouble(v)} > {Number(attr, 0)} && {toDouble(v)} < {Number(attr, 1)})"),
             LengthFqn                => GuardAgainstNull(access, valueType, LengthCondition(access, GetIntArg(attr, 0), GetIntArg(attr, 1), CountsCodePoints(attr), CountsItems(valueType))),
             EmailAddressFqn          => GuardAgainstNull(access, valueType, $"!global::ZeroAlloc.Validation.Internal.EmailValidator.IsValid({access})"),
-            MatchesFqn               => GuardAgainstNull(access, valueType, BuildMatchesCondition(access, propName, attr, fields)),
+            MatchesFqn               => GuardAgainstNull(access, valueType, BuildMatchesCondition(access, propName, ruleIndex, attr, fields)),
             NullFqn                  => $"{access} is not null",
             EmptyFqn                 => $"!string.IsNullOrEmpty({access})",
             EqualFqn                 => IsStringArg(attr, 0)
@@ -1668,14 +1668,17 @@ internal static class RuleEmitter
     private static string BuildMatchesCondition(
         string access,
         string propName,
+        int ruleIndex,
         AttributeData attr,
         GeneratedFields? fields)
     {
-        var fieldName = $"__Regex_{propName}";
+        // [Matches] allows multiple usages per property, so the field is keyed by the rule's
+        // index as well; a name per property alone made the last pattern overwrite the others.
+        var fieldName = $"__Regex_{propName}_{ruleIndex}";
         var pattern = GetStringArg(attr, 0);
 
         // If we have a collector, register the pattern so the emitting class
-        // can produce the `private static readonly Regex __Regex_<Prop>`
+        // can produce the `private static readonly Regex __Regex_<Prop>_<ruleIndex>`
         // field declaration with RegexOptions.Compiled. Dictionary deduplicates
         // sync+async double-visit (both share a single dictionary at the outer
         // class-emission scope).
