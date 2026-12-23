@@ -85,7 +85,7 @@ internal static class GeneratedValidatorReach
             if (!SymbolEqualityComparer.Default.Equals(candidate, model)
                 && GeneratedValidatorNames.TotalArity(candidate) == arity
                 && SymbolEqualityComparer.Default.Equals(candidate.ContainingAssembly, compilation.Assembly)
-                && HasValidateAttribute(candidate)
+                && GetValidateAttribute(candidate) is not null
                 && GetsValidatorUnlessNameClashes(candidate, compilation))
                 clashes.Add(candidate);
         }
@@ -116,12 +116,25 @@ internal static class GeneratedValidatorReach
         }
     }
 
-    private static bool HasValidateAttribute(INamedTypeSymbol type)
+    private static AttributeData? GetValidateAttribute(INamedTypeSymbol type)
     {
         foreach (var attr in type.GetAttributes())
         {
             if (string.Equals(attr.AttributeClass?.ToDisplayString(), ValidateAttributeFqn, StringComparison.Ordinal))
-                return true;
+                return attr;
+        }
+        return null;
+    }
+
+    /// <summary>Only an explicit opt-in adds Default to the validator's declaration space.</summary>
+    public static bool GeneratesDefault(INamedTypeSymbol model)
+    {
+        if (GetValidateAttribute(model) is not { } attribute)
+            return false;
+        foreach (var argument in attribute.NamedArguments)
+        {
+            if (string.Equals(argument.Key, "GenerateDefault", StringComparison.Ordinal))
+                return argument.Value.Value is true;
         }
         return false;
     }
@@ -185,7 +198,7 @@ internal static class GeneratedValidatorReach
             {
                 clash = !names.Add(parameter.Name) ? TypeParameterClash.Repeated
                     : string.Equals(parameter.Name, validatorName, StringComparison.Ordinal) ? TypeParameterClash.ValidatorName
-                    : IsValidatorMemberName(parameter.Name) ? TypeParameterClash.MemberName
+                    : IsValidatorMemberName(parameter.Name, model) ? TypeParameterClash.MemberName
                     : TypeParameterClash.None;
                 if (clash != TypeParameterClash.None)
                     return parameter;
@@ -196,7 +209,8 @@ internal static class GeneratedValidatorReach
 
     /// <summary>
     /// Whether a generated validator declares, or may declare, a member named
-    /// <paramref name="name"/>: <c>Validate</c> and <c>ValidateAsync</c>; a name starting with two
+    /// <paramref name="name"/>: <c>Default</c> when opted in, <c>Validate</c> and
+    /// <c>ValidateAsync</c>; a name starting with two
     /// underscores, the prefix of its private members such as <c>__ValidateAsyncCore</c>,
     /// <c>__Rule_Name_0</c> and <c>__Regex_Name</c>, which the C# specification reserves for the
     /// implementation anyway; or <c>_</c> + a name + <c>Validator</c>, the form of the field that
@@ -206,8 +220,9 @@ internal static class GeneratedValidatorReach
     /// A parameter or local of a generated method may share a type parameter's name, so those
     /// names are not reserved.
     /// </summary>
-    private static bool IsValidatorMemberName(string name) =>
-        string.Equals(name, "Validate", StringComparison.Ordinal)
+    private static bool IsValidatorMemberName(string name, INamedTypeSymbol model) =>
+        (string.Equals(name, "Default", StringComparison.Ordinal) && GeneratesDefault(model))
+        || string.Equals(name, "Validate", StringComparison.Ordinal)
         || string.Equals(name, "ValidateAsync", StringComparison.Ordinal)
         || name.StartsWith("__", StringComparison.Ordinal)
         || (name.Length > "_Validator".Length

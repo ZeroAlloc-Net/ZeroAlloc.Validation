@@ -1,1 +1,3 @@
 #nullable enable
+ZeroAlloc.Validation.ValidateAttribute.GenerateDefault.get -> bool
+ZeroAlloc.Validation.ValidateAttribute.GenerateDefault.set -> void

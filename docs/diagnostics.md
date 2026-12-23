@@ -43,6 +43,7 @@ ZeroAlloc.Validation.Generator emits the following Roslyn diagnostics at compile
 | [ZV0039](#zv0039) | Error | [IsInEnum] on a value that is not an enum |
 | [ZV0040](#zv0040) | Error | Length rule on a value it cannot measure |
 | [ZV0041](#zv0041) | Error | Pipeline behavior without a Handle method of the validation shape |
+| [ZV0042](#zv0042) | Error | GenerateDefault requires a parameterless validator |
 
 A rule or attribute declared on a base type is checked by every `[Validate]` model that inherits it, and a diagnostic about the usage is reported once, however many models derive from the base type, and whether or not it is `[Validate]` itself. A `[Validate(IncludeBaseProperties = false)]` model does not see the types above it, so it does not report their usages; a model deriving from it that includes base properties does. A generic base type is checked for each type argument the models use, and a diagnostic that is the same for each is reported once.
 
@@ -655,7 +656,8 @@ Leaving this to the final compilation too would fix the rare case where a second
 
 A type parameter also shares the validator's declaration space, so it cannot have the name of one of the validator's members, CS0102. ZV0029 reports a type parameter with a name the validator declares or reserves for its members:
 
-- `Validate` and `ValidateAsync`;
+- `Validate` and `ValidateAsync`
+- `Default` when `GenerateDefault = true`
 - a name that starts with two underscores, the prefix of the validator's private members such as `__ValidateAsyncCore`, `__Rule_Name_0`, and `__Regex_Name`. The C# specification reserves identifiers with two consecutive underscores for the implementation anyway;
 - an underscore, a name and `Validator`, such as `_addressValidator`, the form of the field that holds a nested model's validator.
 
@@ -1220,3 +1222,16 @@ public static ValueTask<ValidationResult> Handle<TModel, TState>(
 ```
 
 A behavior that is not meant for validators can drop `[PipelineBehavior]` or name another model with `AppliesTo`; a behavior without `AppliesTo` applies to every validator, so one written for another pipeline is reported here too.
+
+## ZV0042
+
+**GenerateDefault requires a parameterless validator**
+
+`[Validate(GenerateDefault = true)]` requests a shared instance, but the generated constructor
+requires one or more validators for nested objects, collection elements or `[ValidateWith]` members.
+The generator reports an error on the attribute and keeps the normal constructor.
+
+Remove `GenerateDefault = true` from the outer model and supply the dependencies explicitly
+or [register the validators with DI](inject.md#composed-validators). For example, if
+`OrderValidator` takes an address validator, you can opt in on `Address` alone and use
+`new OrderValidator(AddressValidator.Default)`.
