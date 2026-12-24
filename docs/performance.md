@@ -12,6 +12,11 @@ sidebar_position: 9
 
 ZeroAlloc.Validation achieves zero allocation on the valid path through a lazy-allocation pattern driven by the source generator.
 
+With `[Validate(GenerateDefault = true)]`, the getter creates a validator on first access
+and caches it per closed type. The allocation regression test measures the entire
+`AllocFlatModelValidator.Default.Validate(model)` call after that first read and asserts
+0 B for a valid model.
+
 At compile time, the generator knows exactly how many rules exist for a given validator. It uses this information to emit a failure buffer with the following behaviour:
 
 - **Valid path:** The buffer is never created. No rule is violated, so no buffer is allocated, and the result returns `Array.Empty<ValidationFailure>()` — a static singleton with no heap cost.

@@ -281,6 +281,14 @@ public sealed class ValidatorGenerator : IIncrementalGenerator
             + "that has type parameters, is left out of the pipeline and reported here, instead of failing "
             + "inside the generated validator.");
 
+    private static readonly DiagnosticDescriptor ZV0042 = new DiagnosticDescriptor(
+        id: "ZV0042",
+        title: "GenerateDefault requires a parameterless validator",
+        messageFormat: "'{0}' requires nested validators. Remove GenerateDefault and supply them through the constructor or dependency injection.",
+        category: "ZeroAlloc.Validation",
+        defaultSeverity: DiagnosticSeverity.Error,
+        isEnabledByDefault: true);
+
     private static readonly DiagnosticDescriptor ZV0031 = new DiagnosticDescriptor(
         id: "ZV0031",
         title: "Two [Validate] models whose validators would have the same name",
@@ -640,7 +648,7 @@ public sealed class ValidatorGenerator : IIncrementalGenerator
         EmitFileHeader(sb, namespaceName, classSymbol, validatorName, modelName, mode, compilation);
 
         var nestedFields = RuleEmitter.CollectNestedValidatorFields(classSymbol, compilation);
-        EmitFieldsAndConstructor(sb, validatorName, nestedFields);
+        EmitFieldsAndConstructor(sb, ctx, classSymbol, validatorName, nestedFields);
 
         // 1.5.3: shared collector so both sync (Validate) and async (ValidateAsync)
         // emission paths populate the same set of static fields ([Matches] regexes and
@@ -943,11 +951,26 @@ public sealed class ValidatorGenerator : IIncrementalGenerator
 
     private static void EmitFieldsAndConstructor(
         System.Text.StringBuilder sb,
+        DiagnosticSink ctx,
+        INamedTypeSymbol classSymbol,
         string validatorName,
         List<(string FieldName, string ParamName, string QualifiedValidatorType, string MemberDescription)> nestedFields)
     {
+        var generateDefault = GeneratedValidatorReach.GeneratesDefault(classSymbol);
         if (nestedFields.Count == 0)
+        {
+            if (generateDefault)
+            {
+                var validatorType = validatorName + GenericSignature.ParameterList(GenericSignature.TypeParameters(classSymbol));
+                sb.AppendLine("    /// <summary>Gets the cached validator. Concurrent first reads can create separate instances.</summary>");
+                sb.AppendLine($"    public static {validatorType} Default => field ??= new();");
+                sb.AppendLine();
+            }
             return;
+        }
+
+        if (generateDefault)
+            ctx.Report(ZV0042, FindValidateAttributeLocation(classSymbol), validatorName);
 
         RuleEmitter.AppendNestedValidatorFields(sb, nestedFields);
 

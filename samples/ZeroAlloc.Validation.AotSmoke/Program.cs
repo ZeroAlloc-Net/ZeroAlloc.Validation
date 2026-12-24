@@ -7,7 +7,7 @@ using ZeroAlloc.Validation.AotSmoke;
 // The generator emits a ValidatorFor<Address> subclass that evaluates every
 // [NotEmpty]/etc. attribute at compile time — no reflection.
 
-var validator = new AddressValidator();
+var validator = AddressValidator.Default;
 
 // Invalid input: both fields empty → 2 failures expected.
 var empty = validator.Validate(new Address());

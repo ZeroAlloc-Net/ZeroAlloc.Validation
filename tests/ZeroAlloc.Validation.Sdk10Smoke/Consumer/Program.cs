@@ -11,7 +11,7 @@ services.AddZeroAllocValidators();
 services.AddOptions<SmtpOptions>().ValidateWithZeroAlloc();
 services.AddZeroAllocAspNetCoreValidation();
 
-var result = new OrderValidator().Validate(new Order { Reference = "" });
+var result = OrderValidator.Default.Validate(new Order { Reference = "" });
 if (result.IsValid)
 {
     Console.Error.WriteLine("FAIL: an empty Reference passed validation");
@@ -23,7 +23,7 @@ return 0;
 
 namespace ZeroAlloc.Validation.Sdk10Smoke
 {
-    [Validate]
+    [Validate(GenerateDefault = true)]
     public class Order
     {
         [NotEmpty] public string Reference { get; set; } = "";
