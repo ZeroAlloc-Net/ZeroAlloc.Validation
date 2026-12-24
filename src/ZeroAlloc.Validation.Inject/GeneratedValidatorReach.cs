@@ -215,7 +215,7 @@ internal static class GeneratedValidatorReach
     /// <paramref name="name"/>: <c>Default</c> when opted in, <c>Validate</c>, <c>ValidateAsync</c>
     /// and <c>ValidateInto</c>; a name starting with two
     /// underscores, the prefix of its private members such as <c>__ValidateAsyncCore</c>,
-    /// <c>__Rule_Name_0</c> and <c>__Regex_Name</c>, which the C# specification reserves for the
+    /// <c>__Rule_Name_0</c> and <c>__Regex_Name_0</c>, which the C# specification reserves for the
     /// implementation anyway; or <c>_</c> + a name + <c>Validator</c>, the form of the field that
     /// holds a nested model's validator, <c>_addressValidator</c>. Which of these members a
     /// validator declares depends on the model's rules and properties, so every name of these

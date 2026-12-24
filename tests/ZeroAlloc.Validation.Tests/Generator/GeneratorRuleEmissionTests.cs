@@ -1104,18 +1104,41 @@ public class GeneratorRuleEmissionTests
             public class Foo { [Matches(@"^\d{5}$")] public string Zip { get; set; } = ""; }
             """;
         var generated = RunGeneratorGetSource(source);
-        // 1.5.3: [Matches] emits a `private static readonly Regex __Regex_<Prop>` field
+        // 1.5.3: [Matches] emits a `private static readonly Regex __Regex_<Prop>_<ruleIndex>` field
         // initialised with RegexOptions.Compiled. The call site lets null through rather than
         // matching it as "", see #280.
-        Assert.Contains("__Regex_Zip", generated, StringComparison.Ordinal);
-        Assert.Contains("instance.Zip is not null && (!__Regex_Zip.IsMatch(instance.Zip))", generated, StringComparison.Ordinal);
+        Assert.Contains("__Regex_Zip_0", generated, StringComparison.Ordinal);
+        Assert.Contains("instance.Zip is not null && (!__Regex_Zip_0.IsMatch(instance.Zip))", generated, StringComparison.Ordinal);
         Assert.DoesNotContain("?? \"\"", generated, StringComparison.Ordinal);
-        Assert.Contains("private static readonly global::System.Text.RegularExpressions.Regex __Regex_Zip", generated, StringComparison.Ordinal);
+        Assert.Contains("private static readonly global::System.Text.RegularExpressions.Regex __Regex_Zip_0", generated, StringComparison.Ordinal);
         Assert.Contains("global::System.Text.RegularExpressions.RegexOptions.Compiled", generated, StringComparison.Ordinal);
         // EscapeString in the generator converts \ to \\, so the emitted literal contains ^\\d{5}$
         Assert.Contains(@"^\\d{5}$", generated, StringComparison.Ordinal);
         // Old shape must be gone — static Regex.IsMatch(input, pattern) is the pre-1.5.3 emission.
         Assert.DoesNotContain("Regex.IsMatch(instance", generated, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Generator_EmitsMatches_TwoOnOneProperty_DeclaresOneFieldPerRule()
+    {
+        var source = """
+            using ZeroAlloc.Validation;
+            namespace TestModels;
+            [Validate]
+            public class Foo
+            {
+                [Matches("^a")]
+                [Matches("z$")]
+                public string Code { get; set; } = "";
+            }
+            """;
+        var generated = RunGeneratorGetSource(source);
+        Assert.Contains("private static readonly global::System.Text.RegularExpressions.Regex __Regex_Code_0", generated, StringComparison.Ordinal);
+        Assert.Contains("private static readonly global::System.Text.RegularExpressions.Regex __Regex_Code_1", generated, StringComparison.Ordinal);
+        Assert.Contains("(!__Regex_Code_0.IsMatch(instance.Code))", generated, StringComparison.Ordinal);
+        Assert.Contains("(!__Regex_Code_1.IsMatch(instance.Code))", generated, StringComparison.Ordinal);
+        Assert.Contains("\"^a\"", generated, StringComparison.Ordinal);
+        Assert.Contains("\"z$\"", generated, StringComparison.Ordinal);
     }
 
     [Fact]
