@@ -662,7 +662,7 @@ internal static class RuleEmitter
             // The block scopes _n, a value-type member having no null guard to open one.
             if (!needsPropGuard) sb.AppendLine("        {");
             sb.AppendLine("            int _n = _buf.Count;");
-            sb.AppendLine($"            {validatorField}.ValidateInto({access}, ref _buf);");
+            sb.AppendLine($"            {ValidateIntoReceiver(nestedProp, validatorField)}.ValidateInto({access}, ref _buf);");
             sb.AppendLine($"            if (_buf.Count > _n) _buf.PrefixFrom(_n, \"{propName}\");");
             if (!needsPropGuard) sb.AppendLine("        }");
         }
@@ -671,6 +671,24 @@ internal static class RuleEmitter
             sb.AppendLine("        }");
         }
         sb.AppendLine();
+    }
+
+    /// <summary>
+    /// What <c>ValidateInto</c> is called on: the validator field, or that field as its
+    /// <c>ValidatorFor</c> base when the <c>[ValidateWith]</c> validator declares a
+    /// <c>ValidateInto</c> of its own. The field has the validator's own type, so an unrelated
+    /// method of that name could otherwise be called instead, and the rules would not run.
+    /// </summary>
+    private static string ValidateIntoReceiver(IPropertySymbol prop, string validatorField)
+    {
+        var hidden = false;
+        for (var type = ValidatorDependencies.ValidateWithType(prop); type is not null; type = type.BaseType)
+        {
+            if (string.Equals(type.OriginalDefinition.ToDisplayString(), "ZeroAlloc.Validation.ValidatorFor<T>", StringComparison.Ordinal))
+                return hidden ? $"(({type.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat)}){validatorField})" : validatorField;
+            hidden |= type.GetMembers("ValidateInto").Any(m => !m.IsOverride);
+        }
+        return validatorField;
     }
 
     private static void EmitCollectionValidators(
@@ -730,7 +748,7 @@ internal static class RuleEmitter
                 break;
         }
 
-        EmitCollectionItemValidation(sb, propName, elementType, validatorField, varName, isAsync);
+        EmitCollectionItemValidation(sb, collProp, elementType, validatorField, varName, isAsync);
         if (style != CollectionIteration.Indexed)
             sb.AppendLine($"                {varName}Idx++;");
         sb.AppendLine("            }");
@@ -742,8 +760,9 @@ internal static class RuleEmitter
     /// The validation of one collection element, inside the loop <see cref="EmitCollectionValidatorForProp"/>
     /// opens: the element's validator, its failures added under <c>Prop[i].</c>.
     /// </summary>
-    private static void EmitCollectionItemValidation(StringBuilder sb, string propName, INamedTypeSymbol elementType, string validatorField, string varName, bool isAsync)
+    private static void EmitCollectionItemValidation(StringBuilder sb, IPropertySymbol collProp, INamedTypeSymbol elementType, string validatorField, string varName, bool isAsync)
     {
+        var propName = collProp.Name;
         var needsItemGuard = NeedsNullGuard(elementType);
         if (needsItemGuard)
         {
@@ -760,7 +779,7 @@ internal static class RuleEmitter
             // As for a nested member: the item writes into this buffer and is prefixed only when
             // it added a failure, issue #438.
             sb.AppendLine($"                    int {varName}N = _buf.Count;");
-            sb.AppendLine($"                    {validatorField}.ValidateInto({varName}Item, ref _buf);");
+            sb.AppendLine($"                    {ValidateIntoReceiver(collProp, validatorField)}.ValidateInto({varName}Item, ref _buf);");
             sb.AppendLine($"                    if (_buf.Count > {varName}N) _buf.PrefixFrom({varName}N, \"{propName}\", {varName}Idx);");
         }
         if (needsItemGuard)

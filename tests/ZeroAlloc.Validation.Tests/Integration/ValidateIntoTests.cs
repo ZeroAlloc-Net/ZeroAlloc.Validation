@@ -166,4 +166,13 @@ public class ValidateIntoTests
 
         Assert.Equal(new[] { "After", "B.Name" }, Names(validator.Validate(model)), StringComparer.Ordinal);
     }
+
+    [Fact]
+    public void ValidateWithValidator_HidingValidateInto_StillRunsItsValidate()
+    {
+        var result = new IntoHiddenHolderValidator(new IntoHiddenPartValidator()).Validate(new IntoHiddenHolder());
+
+        Assert.False(result.IsValid);
+        Assert.Equal("Part.Name", result.Failures[0].PropertyName);
+    }
 }
