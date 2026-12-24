@@ -1,5 +1,17 @@
 # Changelog
 
+## [3.2.0](https://github.com/ZeroAlloc-Net/ZeroAlloc.Validation/compare/v3.1.0...v3.2.0) (2026-12-24)
+
+
+### Features
+
+* nested validators write into the parent's failure buffer ([34f823b](https://github.com/ZeroAlloc-Net/ZeroAlloc.Validation/commit/34f823bd760db09a7e5e9ee49f8cc626c5eef91d))
+
+
+### Bug Fixes
+
+* compile models with several value-type nested members ([34f823b](https://github.com/ZeroAlloc-Net/ZeroAlloc.Validation/commit/34f823bd760db09a7e5e9ee49f8cc626c5eef91d))
+
 ## [3.1.0](https://github.com/ZeroAlloc-Net/ZeroAlloc.Validation/compare/v3.0.2...v3.1.0) (2026-12-24)
 
 
