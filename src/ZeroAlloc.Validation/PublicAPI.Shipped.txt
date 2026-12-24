@@ -6,6 +6,7 @@ static ZeroAlloc.Validation.Internal.DecimalValidator.ExceedsPrecisionScale(deci
 static ZeroAlloc.Validation.Internal.EmailValidator.IsValid(string? email) -> bool
 static ZeroAlloc.Validation.Internal.TextLength.CountCodePoints(System.ReadOnlySpan<char> text) -> int
 virtual ZeroAlloc.Validation.ValidatorFor<T>.ValidateAsync(T instance, System.Threading.CancellationToken ct = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<ZeroAlloc.Validation.ValidationResult>
+virtual ZeroAlloc.Validation.ValidatorFor<T>.ValidateInto(T instance, ref ZeroAlloc.Validation.Internal.FailureBuffer buffer) -> void
 ZeroAlloc.Validation.AsyncValidationAttribute<T>
 ZeroAlloc.Validation.AsyncValidationAttribute<T>.AsyncValidationAttribute() -> void
 ZeroAlloc.Validation.CustomValidationAttribute
@@ -55,6 +56,8 @@ ZeroAlloc.Validation.Internal.FailureBuffer.Add(in ZeroAlloc.Validation.Validati
 ZeroAlloc.Validation.Internal.FailureBuffer.Count.get -> int
 ZeroAlloc.Validation.Internal.FailureBuffer.FailureBuffer() -> void
 ZeroAlloc.Validation.Internal.FailureBuffer.FailureBuffer(int initialCapacity) -> void
+ZeroAlloc.Validation.Internal.FailureBuffer.PrefixFrom(int start, string! propertyName) -> void
+ZeroAlloc.Validation.Internal.FailureBuffer.PrefixFrom(int start, string! propertyName, int index) -> void
 ZeroAlloc.Validation.Internal.FailureBuffer.ToResult() -> ZeroAlloc.Validation.ValidationResult
 ZeroAlloc.Validation.Internal.TextLength
 ZeroAlloc.Validation.IsEnumNameAttribute
