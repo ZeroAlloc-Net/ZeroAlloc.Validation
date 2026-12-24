@@ -143,11 +143,11 @@ if (instance.Items is not null)
     {
         if (_c0Item is not null)
         {
-            var _c0Result = _lineItemValidator.Validate(_c0Item);
-            foreach (ref readonly var f in _c0Result.Failures)
-            {
-                failures.Add(f with { PropertyName = "Items[" + _c0Idx + "]." + f.PropertyName });
-            }
+            // The item adds its failures to this validator's buffer; they are prefixed with
+            // "Items[i]." only when it added any, so a valid item builds no string.
+            int _c0N = _buf.Count;
+            _lineItemValidator.ValidateInto(_c0Item, ref _buf);
+            if (_buf.Count > _c0N) _buf.PrefixFrom(_c0N, "Items", _c0Idx);
         }
         _c0Idx++;
     }
@@ -167,9 +167,9 @@ sequenceDiagram
 
     CV->>CV: Validate CartId (direct rules)
     loop Each item in Items
-        CV->>LV: Validate(item)
-        LV-->>CV: nestedResult
-        CV->>CV: Prefix failures "Items[i]." + PropertyName
+        CV->>LV: ValidateInto(item, ref buffer)
+        LV-->>CV: failures added to the buffer
+        CV->>CV: Prefix the added failures with "Items[i]."
     end
     CV-->>Caller: ValidationResult
 ```

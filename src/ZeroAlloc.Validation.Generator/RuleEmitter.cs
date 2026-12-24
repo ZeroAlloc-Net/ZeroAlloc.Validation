@@ -85,7 +85,13 @@ internal static class RuleEmitter
     /// ZV0032 mirrors at the attribute. <see cref="MethodCallProbe"/> passes a recording one to
     /// compile this same body.
     /// </summary>
-    public static void EmitValidateBody(StringBuilder sb, INamedTypeSymbol classSymbol, Compilation compilation, string modelParamName = "instance", GeneratedFields? fields = null, CallLineWriter? calls = null, string? validatorState = null)
+    /// <remarks>
+    /// With <paramref name="into"/>, the body is that of the <c>ValidateInto</c> override, issue
+    /// #438: it adds to the <c>buffer</c> parameter instead of a buffer of its own, and every
+    /// <c>return</c> of a result becomes a plain <c>return</c>. Fail-fast compares against counts
+    /// taken inside the call, so failures the caller added earlier do not stop it.
+    /// </remarks>
+    public static void EmitValidateBody(StringBuilder sb, INamedTypeSymbol classSymbol, Compilation compilation, string modelParamName = "instance", GeneratedFields? fields = null, CallLineWriter? calls = null, string? validatorState = null, bool into = false)
     {
         calls ??= CallLineWriter.Emitting(MethodCallProbe.CallWarnings(compilation, classSymbol));
         bool isAsync = RequiresAsync(classSymbol, compilation);
@@ -97,7 +103,7 @@ internal static class RuleEmitter
             && calls.TryAppendLine(sb, $"        if ({GeneratedCalls.SkipWhenCondition(modelParamName, skipWhen.MethodName)})",
                 new[] { SkipWhenSite(classSymbol, in skipWhen, modelParamName) }))
         {
-            sb.AppendLine($"            return new global::ZeroAlloc.Validation.ValidationResult(global::System.Array.Empty<global::ZeroAlloc.Validation.ValidationFailure>());");
+            sb.AppendLine($"            {EmptyReturn(into)}");
             sb.AppendLine();
         }
 
@@ -120,9 +126,9 @@ internal static class RuleEmitter
         bool validatorStop = GetBoolNamedArg(validateAttr, "StopOnFirstFailure");
 
         if (hasNested)
-            EmitNestedPath(sb, classSymbol, compilation, byProperty, nestedProperties, collectionProperties, validatorFields, customMethods, modelParamName, validatorStop, totalDirectRules, calls, isAsync, fields);
+            EmitNestedPath(sb, classSymbol, compilation, byProperty, nestedProperties, collectionProperties, validatorFields, customMethods, modelParamName, validatorStop, totalDirectRules, calls, isAsync, fields, into);
         else
-            EmitFlatPath(sb, classSymbol, byProperty, totalDirectRules, modelParamName, validatorStop, calls, isAsync, fields);
+            EmitFlatPath(sb, classSymbol, byProperty, totalDirectRules, modelParamName, validatorStop, calls, isAsync, fields, into);
     }
 
     /// <summary>
@@ -180,6 +186,22 @@ internal static class RuleEmitter
     private static string FailureBufferType(bool isAsync) => isAsync
         ? "global::ZeroAlloc.Validation.Internal.AsyncFailureBuffer"
         : "global::ZeroAlloc.Validation.Internal.FailureBuffer";
+
+    /// <summary>
+    /// The declaration of <c>_buf</c>: a new buffer, or in a <c>ValidateInto</c> body an alias of
+    /// its <c>buffer</c> parameter, so the rest of the body is the same text either way.
+    /// </summary>
+    private static string BufferDeclaration(bool isAsync, int totalDirectRules, bool into) => into
+        ? "ref var _buf = ref buffer;"
+        : $"var _buf = new {FailureBufferType(isAsync)}({totalDirectRules.ToString(CultureInfo.InvariantCulture)});";
+
+    /// <summary>The early return of the collected failures: <c>return;</c> in a <c>ValidateInto</c> body.</summary>
+    private static string ResultReturn(bool into) => into ? "return;" : "return _buf.ToResult();";
+
+    /// <summary>The early return of no failures: <c>return;</c> in a <c>ValidateInto</c> body.</summary>
+    private static string EmptyReturn(bool into) => into
+        ? "return;"
+        : "return new global::ZeroAlloc.Validation.ValidationResult(global::System.Array.Empty<global::ZeroAlloc.Validation.ValidationFailure>());";
 
     /// <summary>
     /// The rules to emit for each property, in declaration order. Every emit path, sync and async,
@@ -277,9 +299,10 @@ internal static class RuleEmitter
         int totalDirectRules,
         CallLineWriter calls,
         bool isAsync,
-        GeneratedFields? fields = null)
+        GeneratedFields? fields = null,
+        bool into = false)
     {
-        sb.AppendLine($"        var _buf = new {FailureBufferType(isAsync)}({totalDirectRules});");
+        sb.AppendLine($"        {BufferDeclaration(isAsync, totalDirectRules, into)}");
         sb.AppendLine();
 
         if (!validatorStop)
@@ -290,7 +313,7 @@ internal static class RuleEmitter
         }
         else
         {
-            EmitNestedPathStop(sb, classSymbol, compilation, byProperty, nestedProperties, collectionProperties, validatorFields, modelParamName, calls, isAsync, fields);
+            EmitNestedPathStop(sb, classSymbol, compilation, byProperty, nestedProperties, collectionProperties, validatorFields, modelParamName, calls, isAsync, fields, into);
         }
 
         // [CustomValidation] methods always run last.
@@ -298,7 +321,8 @@ internal static class RuleEmitter
         // so custom methods are only reached if all property groups pass.
         EmitCustomValidationCalls(sb, customMethods, modelParamName, calls, isAsync);
 
-        sb.AppendLine("        return _buf.ToResult();");
+        if (!into)
+            sb.AppendLine("        return _buf.ToResult();");
     }
 
     private static void EmitCustomValidationCalls(StringBuilder sb, List<CustomValidationCall> customMethods, string modelParamName, CallLineWriter calls, bool isAsync)
@@ -457,7 +481,8 @@ internal static class RuleEmitter
         string modelParamName,
         CallLineWriter calls,
         bool isAsync,
-        GeneratedFields? fields = null)
+        GeneratedFields? fields = null,
+        bool into = false)
     {
         int groupIdx = 0;
         int collCi = 0;
@@ -486,7 +511,7 @@ internal static class RuleEmitter
             if (collProp is not null && collElementType is not null)
                 EmitCollectionValidatorForProp(sb, collProp, collElementType, ValidatorField(validatorFields, collProp), collCi++, modelParamName, isAsync);
 
-            sb.AppendLine($"        if (_buf.Count > _b{groupIdx}) return _buf.ToResult();");
+            sb.AppendLine($"        if (_buf.Count > _b{groupIdx}) {ResultReturn(into)}");
             sb.AppendLine();
             groupIdx++;
         }
@@ -601,20 +626,6 @@ internal static class RuleEmitter
         sb.AppendLine();
     }
 
-    /// <summary>
-    /// Wraps a statement that reads a field of a <c>ref readonly ValidationFailure</c>. EPS06
-    /// (ErrorProne.NET.Structs) does not recognise that <c>init</c>-only auto-properties on a
-    /// <c>readonly struct</c> cannot mutate it, so it reports a defensive copy that the compiler
-    /// never actually emits for a readonly struct. Filed upstream at
-    /// https://github.com/SergeyTeplyakov/ErrorProne.NET/issues; tracked internally as #213.
-    /// Scoped to the one statement that trips it, so the pragma does not hide a real EPS06
-    /// finding anywhere else in the generated file.
-    /// </summary>
-    private static void AppendFailureCopyPragma(StringBuilder sb, bool disable) =>
-        sb.AppendLine(disable
-            ? "#pragma warning disable EPS06 // false positive: ValidationFailure is a readonly struct, see #213"
-            : "#pragma warning restore EPS06");
-
     private static void EmitNestedValidators(
         StringBuilder sb,
         List<IPropertySymbol> nestedProperties,
@@ -646,17 +657,38 @@ internal static class RuleEmitter
         }
         else
         {
-            sb.AppendLine($"            var nestedResult = {validatorField}.Validate({access});");
-            sb.AppendLine("            foreach (ref readonly var f in nestedResult.Failures)");
-            AppendFailureCopyPragma(sb, disable: true);
-            sb.AppendLine($"                _buf.Add(new global::ZeroAlloc.Validation.ValidationFailure {{ PropertyName = \"{propName}.\" + f.PropertyName, ErrorMessage = f.ErrorMessage, ErrorCode = f.ErrorCode, Severity = f.Severity }});");
-            AppendFailureCopyPragma(sb, disable: false);
+            // The child writes into this buffer, issue #438, under paths relative to itself; the
+            // prefix is applied only when it added a failure, so the valid path builds no string.
+            // The block scopes _n, a value-type member having no null guard to open one.
+            if (!needsPropGuard) sb.AppendLine("        {");
+            sb.AppendLine("            int _n = _buf.Count;");
+            sb.AppendLine($"            {ValidateIntoReceiver(nestedProp, validatorField)}.ValidateInto({access}, ref _buf);");
+            sb.AppendLine($"            if (_buf.Count > _n) _buf.PrefixFrom(_n, \"{propName}\");");
+            if (!needsPropGuard) sb.AppendLine("        }");
         }
         if (needsPropGuard)
         {
             sb.AppendLine("        }");
         }
         sb.AppendLine();
+    }
+
+    /// <summary>
+    /// What <c>ValidateInto</c> is called on: the validator field, or that field as its
+    /// <c>ValidatorFor</c> base when the <c>[ValidateWith]</c> validator declares a
+    /// <c>ValidateInto</c> of its own. The field has the validator's own type, so an unrelated
+    /// method of that name could otherwise be called instead, and the rules would not run.
+    /// </summary>
+    private static string ValidateIntoReceiver(IPropertySymbol prop, string validatorField)
+    {
+        var hidden = false;
+        for (var type = ValidatorDependencies.ValidateWithType(prop); type is not null; type = type.BaseType)
+        {
+            if (string.Equals(type.OriginalDefinition.ToDisplayString(), "ZeroAlloc.Validation.ValidatorFor<T>", StringComparison.Ordinal))
+                return hidden ? $"(({type.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat)}){validatorField})" : validatorField;
+            hidden |= type.GetMembers("ValidateInto").Any(m => !m.IsOverride);
+        }
+        return validatorField;
     }
 
     private static void EmitCollectionValidators(
@@ -716,7 +748,7 @@ internal static class RuleEmitter
                 break;
         }
 
-        EmitCollectionItemValidation(sb, propName, elementType, validatorField, varName, isAsync);
+        EmitCollectionItemValidation(sb, collProp, elementType, validatorField, varName, isAsync);
         if (style != CollectionIteration.Indexed)
             sb.AppendLine($"                {varName}Idx++;");
         sb.AppendLine("            }");
@@ -728,8 +760,9 @@ internal static class RuleEmitter
     /// The validation of one collection element, inside the loop <see cref="EmitCollectionValidatorForProp"/>
     /// opens: the element's validator, its failures added under <c>Prop[i].</c>.
     /// </summary>
-    private static void EmitCollectionItemValidation(StringBuilder sb, string propName, INamedTypeSymbol elementType, string validatorField, string varName, bool isAsync)
+    private static void EmitCollectionItemValidation(StringBuilder sb, IPropertySymbol collProp, INamedTypeSymbol elementType, string validatorField, string varName, bool isAsync)
     {
+        var propName = collProp.Name;
         var needsItemGuard = NeedsNullGuard(elementType);
         if (needsItemGuard)
         {
@@ -743,11 +776,11 @@ internal static class RuleEmitter
         }
         else
         {
-            sb.AppendLine($"                    var {varName}Result = {validatorField}.Validate({varName}Item);");
-            sb.AppendLine($"                    foreach (ref readonly var f in {varName}Result.Failures)");
-            AppendFailureCopyPragma(sb, disable: true);
-            sb.AppendLine($"                        _buf.Add(new global::ZeroAlloc.Validation.ValidationFailure {{ PropertyName = \"{propName}[\" + {varName}Idx + \"].\" + f.PropertyName, ErrorMessage = f.ErrorMessage, ErrorCode = f.ErrorCode, Severity = f.Severity }});");
-            AppendFailureCopyPragma(sb, disable: false);
+            // As for a nested member: the item writes into this buffer and is prefixed only when
+            // it added a failure, issue #438.
+            sb.AppendLine($"                    int {varName}N = _buf.Count;");
+            sb.AppendLine($"                    {ValidateIntoReceiver(collProp, validatorField)}.ValidateInto({varName}Item, ref _buf);");
+            sb.AppendLine($"                    if (_buf.Count > {varName}N) _buf.PrefixFrom({varName}N, \"{propName}\", {varName}Idx);");
         }
         if (needsItemGuard)
         {
@@ -797,7 +830,8 @@ internal static class RuleEmitter
         bool validatorStop,
         CallLineWriter calls,
         bool isAsync,
-        GeneratedFields? fields = null)
+        GeneratedFields? fields = null,
+        bool into = false)
     {
         // Under model-level fail-fast, a group that can only ever produce one failure returns
         // that failure's array directly — no scratch buffer, no copy. When every group is like
@@ -809,13 +843,15 @@ internal static class RuleEmitter
             direct[pi] = validatorStop && YieldsAtMostOneFailure(byProperty[pi].Property, byProperty[pi].Rules, classSymbol);
             if (!direct[pi]) needsBuffer = true;
         }
+        // A ValidateInto body always writes to the caller's buffer, a direct return included.
+        if (into) needsBuffer = true;
 
         if (needsBuffer)
         {
             // FailureBuffer rents from ArrayPool and only on the first Add, so the valid path
             // neither allocates nor touches the pool, and a failing path costs the result array
             // alone rather than a scratch array plus the result.
-            sb.AppendLine($"        var _buf = new {FailureBufferType(isAsync)}({totalDirectRules});");
+            sb.AppendLine($"        {BufferDeclaration(isAsync, totalDirectRules, into)}");
             sb.AppendLine();
         }
 
@@ -824,13 +860,16 @@ internal static class RuleEmitter
             if (validatorStop && !direct[pi])
                 sb.AppendLine($"        int _b{pi} = _buf.Count;");
 
-            EmitFlatPathPropertyRules(sb, byProperty[pi].Property, byProperty[pi].Rules, totalDirectRules, modelParamName, calls, fields, direct[pi], classSymbol);
+            EmitFlatPathPropertyRules(sb, byProperty[pi].Property, byProperty[pi].Rules, totalDirectRules, modelParamName, calls, fields, direct[pi], classSymbol, into);
 
             if (validatorStop && !direct[pi])
-                EmitFlatPathStopOnFirstFailureReturn(sb, pi);
+                EmitFlatPathStopOnFirstFailureReturn(sb, pi, into);
 
             sb.AppendLine();
         }
+
+        if (into)
+            return;
 
         if (!needsBuffer)
         {
@@ -859,7 +898,8 @@ internal static class RuleEmitter
         CallLineWriter calls,
         GeneratedFields? fields = null,
         bool directReturn = false,
-        INamedTypeSymbol? classSymbol = null)
+        INamedTypeSymbol? classSymbol = null,
+        bool into = false)
     {
         var propName = prop.Name;
         var displayName = GetDisplayName(prop) ?? propName;
@@ -893,7 +933,12 @@ internal static class RuleEmitter
                 RuleCallSites(attr, prop, modelParamName, rawPropAccess, ruleIndex: i, condition)))
                 continue;
             sb.AppendLine("        {");
-            if (directReturn)
+            if (directReturn && into)
+            {
+                sb.AppendLine($"            _buf.Add({BuildFailureInitializer(propName, message, attr, ruleMessage, propertyValueExpr)});");
+                sb.AppendLine("            return;");
+            }
+            else if (directReturn)
             {
                 sb.AppendLine("            return new global::ZeroAlloc.Validation.ValidationResult(new global::ZeroAlloc.Validation.ValidationFailure[]");
                 sb.AppendLine("            {");
@@ -909,9 +954,9 @@ internal static class RuleEmitter
         }
     }
 
-    private static void EmitFlatPathStopOnFirstFailureReturn(StringBuilder sb, int pi)
+    private static void EmitFlatPathStopOnFirstFailureReturn(StringBuilder sb, int pi, bool into)
     {
-        sb.AppendLine($"        if (_buf.Count > _b{pi}) return _buf.ToResult();");
+        sb.AppendLine($"        if (_buf.Count > _b{pi}) {ResultReturn(into)}");
     }
 
     /// <summary>

@@ -342,7 +342,7 @@ public class CustomRuleAttributeTests
         var src = GetGeneratedSource(result, "RequestValidator.g.cs");
         Assert.Contains("ValidateAsync", src, StringComparison.Ordinal);
         Assert.Equal(1, CountOccurrences(src, "private static readonly global::TestModels.NotBlankAttribute"));
-        Assert.Equal(2, CountOccurrences(src, "!__Rule_Name_0.IsValid("));
+        Assert.Equal(2, CountOccurrences(GeneratorTestHelper.WithoutValidateInto(src), "!__Rule_Name_0.IsValid("));
     }
 
     [Fact]
@@ -586,7 +586,7 @@ public class CustomRuleAttributeTests
         var (result, output) = RunGenerator(source);
 
         Assert.Empty(CompileErrors(output));
-        var src = NormalizeNewLines(GetGeneratedSource(result, "RequestValidator.g.cs"));
+        var src = NormalizeNewLines(GeneratorTestHelper.WithoutValidateInto(GetGeneratedSource(result, "RequestValidator.g.cs")));
         Assert.DoesNotContain("_buf", src, StringComparison.Ordinal);
         Assert.Contains(
             "        if (instance.Cond() && (!__Rule_Name_0.IsValid(instance.Name)))\n"

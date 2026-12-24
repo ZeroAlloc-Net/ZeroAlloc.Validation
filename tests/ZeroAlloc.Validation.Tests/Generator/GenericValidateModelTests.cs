@@ -847,8 +847,8 @@ public class GenericValidateModelTests
             "public HolderValidator(global::ZeroAlloc.Validation.ValidatorFor<global::Ns.Address> itemValidator, global::ZeroAlloc.Validation.ValidatorFor<global::Ns.Address> itemsValidator)",
             holder,
             StringComparison.Ordinal);
-        Assert.Contains("var nestedResult = _itemValidator.Validate(instance.Item);", holder, StringComparison.Ordinal);
-        Assert.Contains("_itemsValidator.Validate(_c0Item)", holder, StringComparison.Ordinal);
+        Assert.Contains("_itemValidator.ValidateInto(instance.Item, ref _buf);", holder, StringComparison.Ordinal);
+        Assert.Contains("_itemsValidator.ValidateInto(_c0Item, ref _buf)", holder, StringComparison.Ordinal);
         Assert.Contains("ValidatorFor<global::Ns.Address> itemValidator)", output.Source("Ns.ChainedValidator`2.g.cs"), StringComparison.Ordinal);
         // Unconstrained, or constrained to a type without [Validate]: rules only, no constructor.
         Assert.DoesNotContain("public LooseValidator(", output.Source("Ns.LooseValidator`2.g.cs"), StringComparison.Ordinal);

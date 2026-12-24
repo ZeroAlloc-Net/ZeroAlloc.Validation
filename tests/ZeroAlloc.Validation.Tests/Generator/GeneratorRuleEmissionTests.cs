@@ -114,7 +114,7 @@ public class GeneratorRuleEmissionTests
             }
             """;
 
-        var generated = RunGeneratorGetSource(source);
+        var generated = GeneratorTestHelper.WithoutValidateInto(RunGeneratorGetSource(source));
         // Name has else if (stop mode), but Age rules use separate if (continue mode)
         // The generated code has exactly one "else if" (for Name's second rule)
         var elseIfCount = CountOccurrences(generated, "else if");
@@ -198,7 +198,7 @@ public class GeneratorRuleEmissionTests
             .First(s => s.Contains("CustomerValidator", StringComparison.Ordinal));
 
         Assert.Contains("global::ZeroAlloc.Validation.ValidatorFor<global::TestModels.Address> addressValidator", customerSource, StringComparison.Ordinal);
-        Assert.Contains("\"Address.\" +", customerSource, StringComparison.Ordinal);
+        Assert.Contains("_buf.PrefixFrom(_n, \"Address\");", customerSource, StringComparison.Ordinal);
         Assert.Contains("is not null", customerSource, StringComparison.Ordinal);
     }
 
@@ -294,7 +294,7 @@ public class GeneratorRuleEmissionTests
             .First(s => s.Contains("OrderValidator", StringComparison.Ordinal));
 
         Assert.Contains("global::ZeroAlloc.Validation.ValidatorFor<global::TestModels.LineItem> itemsValidator", orderSource, StringComparison.Ordinal);
-        Assert.Contains("\"Items[\" +", orderSource, StringComparison.Ordinal);
+        Assert.Contains("_buf.PrefixFrom(_c0N, \"Items\", _c0Idx);", orderSource, StringComparison.Ordinal);
         Assert.Contains("is not null", orderSource, StringComparison.Ordinal);
         Assert.Contains("foreach", orderSource, StringComparison.Ordinal);
     }
@@ -912,7 +912,7 @@ public class GeneratorRuleEmissionTests
         // [ValidateWith] names one validator, so the constructor keeps that exact type.
         Assert.Contains("global::TestModels.MoneyValidator totalValidator", invoiceSource, StringComparison.Ordinal);
         Assert.Contains("_totalValidator", invoiceSource, StringComparison.Ordinal);
-        Assert.Contains("\"Total.\" +", invoiceSource, StringComparison.Ordinal);
+        Assert.Contains("_buf.PrefixFrom(_n, \"Total\");", invoiceSource, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -942,7 +942,7 @@ public class GeneratorRuleEmissionTests
 
         Assert.Contains("global::TestModels.TagValidator tagsValidator", articleSource, StringComparison.Ordinal);
         Assert.Contains("_tagsValidator", articleSource, StringComparison.Ordinal);
-        Assert.Contains("\"Tags[\" +", articleSource, StringComparison.Ordinal);
+        Assert.Contains("_buf.PrefixFrom(_c0N, \"Tags\", _c0Idx);", articleSource, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -1067,8 +1067,10 @@ public class GeneratorRuleEmissionTests
         var outerSource = RunGeneratorGetSources(source)
             .First(s => s.Contains("OuterValidator", StringComparison.Ordinal));
 
-        Assert.Contains("f.ErrorCode", outerSource, StringComparison.Ordinal);
-        Assert.Contains("f.Severity", outerSource, StringComparison.Ordinal);
+        // The child writes into the parent's buffer and PrefixFrom rewrites only the path, keeping
+        // ErrorCode and Severity, issue #438; FailureBufferTests pins that.
+        Assert.Contains("_childValidator.ValidateInto(instance.Child, ref _buf);", outerSource, StringComparison.Ordinal);
+        Assert.Contains("_buf.PrefixFrom(_n, \"Child\");", outerSource, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -1087,8 +1089,9 @@ public class GeneratorRuleEmissionTests
         var bagSource = RunGeneratorGetSources(source)
             .First(s => s.Contains("BagValidator", StringComparison.Ordinal));
 
-        Assert.Contains("f.ErrorCode", bagSource, StringComparison.Ordinal);
-        Assert.Contains("f.Severity", bagSource, StringComparison.Ordinal);
+        // As for a nested member, issue #438; FailureBufferTests pins that ErrorCode and Severity are kept.
+        Assert.Contains("_itemsValidator.ValidateInto(_c0Item, ref _buf);", bagSource, StringComparison.Ordinal);
+        Assert.Contains("_buf.PrefixFrom(_c0N, \"Items\", _c0Idx);", bagSource, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -1419,7 +1422,7 @@ public class GeneratorRuleEmissionTests
             }
             """;
 
-        var generated = RunGeneratorGetSource(source);
+        var generated = GeneratorTestHelper.WithoutValidateInto(RunGeneratorGetSource(source));
         Assert.DoesNotContain("_b0 = _buf.Count", generated, StringComparison.Ordinal);
         Assert.DoesNotContain("_buf", generated, StringComparison.Ordinal);
         Assert.DoesNotContain("Array.Copy", generated, StringComparison.Ordinal);
