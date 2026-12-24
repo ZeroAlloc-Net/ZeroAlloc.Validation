@@ -85,7 +85,7 @@ internal static class GeneratedValidatorReach
             if (!SymbolEqualityComparer.Default.Equals(candidate, model)
                 && GeneratedValidatorNames.TotalArity(candidate) == arity
                 && SymbolEqualityComparer.Default.Equals(candidate.ContainingAssembly, compilation.Assembly)
-                && GetValidateAttribute(candidate) is not null
+                && HasValidateAttribute(candidate)
                 && GetsValidatorUnlessNameClashes(candidate, compilation))
                 clashes.Add(candidate);
         }
@@ -116,25 +116,28 @@ internal static class GeneratedValidatorReach
         }
     }
 
-    private static AttributeData? GetValidateAttribute(INamedTypeSymbol type)
+    private static bool HasValidateAttribute(INamedTypeSymbol type)
     {
         foreach (var attr in type.GetAttributes())
         {
             if (string.Equals(attr.AttributeClass?.ToDisplayString(), ValidateAttributeFqn, StringComparison.Ordinal))
-                return attr;
+                return true;
         }
-        return null;
+        return false;
     }
 
     /// <summary>Only an explicit opt-in adds Default to the validator's declaration space.</summary>
     public static bool GeneratesDefault(INamedTypeSymbol model)
     {
-        if (GetValidateAttribute(model) is not { } attribute)
-            return false;
-        foreach (var argument in attribute.NamedArguments)
+        foreach (var attr in model.GetAttributes())
         {
-            if (string.Equals(argument.Key, "GenerateDefault", StringComparison.Ordinal))
-                return argument.Value.Value is true;
+            if (!string.Equals(attr.AttributeClass?.ToDisplayString(), ValidateAttributeFqn, StringComparison.Ordinal))
+                continue;
+            foreach (var argument in attr.NamedArguments)
+            {
+                if (string.Equals(argument.Key, "GenerateDefault", StringComparison.Ordinal))
+                    return argument.Value.Value is true;
+            }
         }
         return false;
     }

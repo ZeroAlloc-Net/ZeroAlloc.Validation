@@ -22,8 +22,26 @@ public class DefaultValidatorGeneratorTests
         Assert.DoesNotContain(output.GetDiagnostics(), d => d.Severity == DiagnosticSeverity.Error);
     }
 
+    [Fact]
+    public void OptIn_IsFoundBesideOtherAttributesAndOptions()
+    {
+        var (result, output) = GeneratorTestHelper.RunGeneratorAndUpdateCompilation("""
+            using ZeroAlloc.Validation;
+            namespace Models;
+            [System.Serializable]
+            [Validate(StopOnFirstFailure = true, GenerateDefault = true)]
+            public class Order { [NotEmpty] public string Name { get; set; } = ""; }
+            """);
+
+        var source = GeneratorTestHelper.GetGeneratedSource(result, "Models.OrderValidator.g.cs");
+        Assert.Contains("public static OrderValidator Default => field ??= new();", source, StringComparison.Ordinal);
+        Assert.Empty(result.Diagnostics);
+        Assert.DoesNotContain(output.GetDiagnostics(), d => d.Severity == DiagnosticSeverity.Error);
+    }
+
     [Theory]
     [InlineData("Validate")]
+    [InlineData("Validate(StopOnFirstFailure = true)")]
     [InlineData("Validate(GenerateDefault = false)")]
     public void WithoutOptIn_LeavesPartialValidatorAlone(string attribute)
     {
