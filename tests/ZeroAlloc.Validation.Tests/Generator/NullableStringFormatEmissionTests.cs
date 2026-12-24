@@ -35,7 +35,7 @@ public class NullableStringFormatEmissionTests
             "instance.Email is not null && (!global::ZeroAlloc.Validation.Internal.EmailValidator.IsValid(instance.Email))",
             generated, StringComparison.Ordinal);
         Assert.Contains(
-            "instance.Digits is not null && (!__Regex_Digits.IsMatch(instance.Digits))",
+            "instance.Digits is not null && (!__Regex_Digits_0.IsMatch(instance.Digits))",
             generated, StringComparison.Ordinal);
 
         var generatedTrees = output.SyntaxTrees.Skip(1).ToHashSet();
