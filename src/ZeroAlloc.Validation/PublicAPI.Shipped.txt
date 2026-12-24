@@ -123,6 +123,8 @@ ZeroAlloc.Validation.TextLengthUnit
 ZeroAlloc.Validation.TextLengthUnit.CodePoints = 1 -> ZeroAlloc.Validation.TextLengthUnit
 ZeroAlloc.Validation.TextLengthUnit.CodeUnits = 0 -> ZeroAlloc.Validation.TextLengthUnit
 ZeroAlloc.Validation.ValidateAttribute
+ZeroAlloc.Validation.ValidateAttribute.GenerateDefault.get -> bool
+ZeroAlloc.Validation.ValidateAttribute.GenerateDefault.set -> void
 ZeroAlloc.Validation.ValidateAttribute.IncludeBaseProperties.get -> bool
 ZeroAlloc.Validation.ValidateAttribute.IncludeBaseProperties.set -> void
 ZeroAlloc.Validation.ValidateAttribute.StopOnFirstFailure.get -> bool
