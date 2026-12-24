@@ -2,7 +2,7 @@ using ZeroAlloc.Validation;
 
 namespace ZeroAlloc.Validation.AotSmoke;
 
-[Validate]
+[Validate(GenerateDefault = true)]
 public sealed class Address
 {
     [NotEmpty(Message = "Street is required.")]

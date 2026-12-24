@@ -2,7 +2,7 @@ using ZeroAlloc.Validation;
 
 namespace ZeroAlloc.Validation.Tests.Integration;
 
-[Validate]
+[Validate(GenerateDefault = true)]
 public class AllocFlatModel
 {
     [NotEmpty]

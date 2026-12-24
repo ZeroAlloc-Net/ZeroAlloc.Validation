@@ -175,6 +175,39 @@ Each `ValidationFailure` carries:
 - `ErrorCode` — an optional machine-readable code
 - `Severity` — `Error`, `Warning`, or `Info`
 
+### Reuse a validator
+
+To reuse a validator without setting up dependency injection, opt in on the model.
+
+```csharp
+[Validate(GenerateDefault = true)]
+public class Order
+{
+    [NotEmpty] public string Reference { get; set; } = "";
+}
+```
+
+```csharp
+var result = OrderValidator.Default.Validate(order);
+```
+
+The generated property uses the C# 14 `field` keyword.
+
+```csharp
+public static OrderValidator Default => field ??= new();
+```
+
+Only reading `Default` creates the cached instance. The getter is unsynchronized, so concurrent
+first reads can create separate instances. If identity matters, read `Default` once during
+startup before sharing it with other threads.
+
+Each closed generic type, such as `BoxValidator<int>`, has its own instance. You can also call
+`ValidateAsync` through `Default`. Explicit construction and DI registrations are independent.
+
+Use this option when the validator has a parameterless constructor and is safe to share.
+If it needs other validators, [pass them to the constructor](inject.md#validators-without-di) or use DI.
+Leave the option off if your partial validator already defines `Default`.
+
 ## Validating value-object properties
 
 If a property's type is decorated with `[ZeroAlloc.ValueObjects.ValueObject]` and exposes exactly one public instance property (a typed-id wrapper, for example), the built-in operand-style validators auto-unwrap through the wrapper. You annotate the wrapper; the generator emits the comparison against the underlying value.
