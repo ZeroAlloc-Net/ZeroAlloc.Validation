@@ -1,5 +1,17 @@
 # Changelog
 
+## [3.1.0](https://github.com/ZeroAlloc-Net/ZeroAlloc.Validation/compare/v3.0.2...v3.1.0) (2026-12-24)
+
+
+### Features
+
+* **generator:** opt in to a lazy Default validator for manual validation ([#448](https://github.com/ZeroAlloc-Net/ZeroAlloc.Validation/issues/448)) ([eb99be4](https://github.com/ZeroAlloc-Net/ZeroAlloc.Validation/commit/eb99be44fa485bded9372194a99289847b196138))
+
+
+### Bug Fixes
+
+* give every Matches rule on a property its own regex field ([#440](https://github.com/ZeroAlloc-Net/ZeroAlloc.Validation/issues/440)) ([e75cee3](https://github.com/ZeroAlloc-Net/ZeroAlloc.Validation/commit/e75cee39413bdd3701c1031a0a4f2bad654aeddd))
+
 ## [3.0.2](https://github.com/ZeroAlloc-Net/ZeroAlloc.Validation/compare/v3.0.1...v3.0.2) (2026-12-12)
 
 

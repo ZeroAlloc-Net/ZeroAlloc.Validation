@@ -114,3 +114,11 @@ ZV0035  | ZeroAlloc.Validation | Error | ZeroAlloc.Validation | Warning | [Pipel
 Rule ID | Category             | Severity | Notes
 --------|----------------------|----------|--------------------------------------------------------------------------------
 ZV0041  | ZeroAlloc.Validation | Error    | Pipeline behavior without a Handle method of the validation shape
+
+## Release 3.1.0
+
+### New Rules
+
+Rule ID | Category             | Severity | Notes
+--------|----------------------|----------|--------------------------------------------------------------------------------
+ZV0042  | ZeroAlloc.Validation | Error    | GenerateDefault requires a parameterless validator
