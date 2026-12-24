@@ -30,6 +30,16 @@ public class AllocationRegressionTests
     }
 
     [Fact]
+    public void DefaultValidator_ValidPath_AllocatesNothingAfterFirstAccess()
+    {
+        var model = new AllocFlatModel { Name = "ok", Age = 30 };
+        _ = AllocFlatModelValidator.Default;
+
+        AllocationGate.AssertBudget(0, Iterations, () => AllocFlatModelValidator.Default.Validate(model),
+            "DefaultValidator_ValidPath_AllocatesNothingAfterFirstAccess");
+    }
+
+    [Fact]
     public void FlatModel_SingleFailure_AllocatesResultArrayOnly()
     {
         var validator = new AllocFlatModelValidator();

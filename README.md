@@ -57,6 +57,10 @@ Amount: Amount must be greater than 0.
 Email: Email must be a valid email address.
 ```
 
+For repeated calls without DI, use `[Validate(GenerateDefault = true)]` on a model with a
+parameterless validator. Then call `CreateOrderRequestValidator.Default.Validate(request)`.
+The first access creates the shared instance. See [Manual validation](https://github.com/ZeroAlloc-Net/ZeroAlloc.Validation/blob/main/docs/getting-started.md#reuse-a-validator).
+
 ## What you get
 
 - 20 built-in rules as attributes: emptiness, equality, ranges, lengths, regex, e-mail, enums, precision and scale.
